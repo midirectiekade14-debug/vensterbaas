@@ -62,6 +62,7 @@ public sealed class Instellingen
     public List<Trigger> Triggers { get; set; } = new();
     public MuisInstellingen Muis { get; set; } = new();
     public DimInstellingen Dimmen { get; set; } = new();
+    public TitelbalkInstellingen Titelbalk { get; set; } = new();
 
     /// <summary>Gegevensmap; VENSTERBAAS_MAP wijst een andere map aan (proefbank, draagbare installatie).</summary>
     public static string Map =>

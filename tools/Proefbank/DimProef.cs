@@ -22,7 +22,8 @@ internal static partial class Program
 
     private static int AppPid => int.Parse(File.ReadAllText(Path.Combine(Map, "app.pid")));
 
-    /// <summary>Zichtbare topniveauvensters van Vensterbaas = de dim-overlays (het trayvenster is onzichtbaar).</summary>
+    /// <summary>Zichtbare topniveauvensters van Vensterbaas met alle dimstijlen (klik-door) = de dim-overlays.
+    /// Het knopvenster van de titelbalkknoppen is ook zichtbaar, maar niet klik-door, en telt dus niet mee.</summary>
     private static List<IntPtr> Overlays()
     {
         int pid = AppPid;
@@ -30,7 +31,7 @@ internal static partial class Program
         EnumWindows((h, _) =>
         {
             GetWindowThreadProcessId(h, out uint p);
-            if (p == pid && IsWindowVisible(h)) lijst.Add(h);
+            if (p == pid && IsWindowVisible(h) && (GetWindowLongPtr(h, GWL_EXSTYLE).ToInt64() & DimStijlen) == DimStijlen) lijst.Add(h);
             return true;
         }, IntPtr.Zero);
         return lijst;

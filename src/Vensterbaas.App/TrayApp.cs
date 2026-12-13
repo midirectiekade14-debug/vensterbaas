@@ -18,6 +18,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly MuisModule _muis;
     private readonly DimModule _dimmen;
     private readonly ScriptModule _scripts;
+    private readonly TitelbalkModule _titelbalk;
     private Instellingen _inst;
 
     public TrayApp()
@@ -29,6 +30,7 @@ internal sealed class TrayApp : ApplicationContext
         _muis = new MuisModule(() => _inst.Muis);
         _dimmen = new DimModule(() => _inst.Dimmen);
         _scripts = new ScriptModule((titel, tekst) => _icoon?.ShowBalloonTip(5000, titel, tekst, ToolTipIcon.Warning));
+        _titelbalk = new TitelbalkModule(() => _inst.Titelbalk);
         _sneltoetsen.Ingedrukt += VoerUit;
 
         _icoon = new NotifyIcon
@@ -130,12 +132,17 @@ internal sealed class TrayApp : ApplicationContext
             }) { Checked = _inst.Dimmen.Stand == stand });
         menu.Items.Add(dimmen);
 
+        menu.Items.Add(new ToolStripMenuItem("Titelbalkknoppen", null, (_, _) =>
+        {
+            _inst.Titelbalk.Aan = !_inst.Titelbalk.Aan; Bewaar(); _titelbalk.Herlaad();
+        }) { Checked = _inst.Titelbalk.Aan });
+
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Starten met Windows", null, (_, _) => ZetAutostart(!Autostart)) { Checked = Autostart });
         menu.Items.Add("Instellingen openen (JSON)", null, (_, _) => Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Instellingen.Bestand}\"")));
         menu.Items.Add("Instellingen herladen", null, (_, _) =>
         {
-            _inst = LaadVeilig(); RegistreerSneltoetsen(melden: true); _wallpaper.Herlaad(); _triggers.Herlaad(); _muis.Herlaad(); _dimmen.Herlaad();
+            _inst = LaadVeilig(); RegistreerSneltoetsen(melden: true); _wallpaper.Herlaad(); _triggers.Herlaad(); _muis.Herlaad(); _dimmen.Herlaad(); _titelbalk.Herlaad();
         });
         menu.Items.Add("Logboek openen", null, (_, _) => { if (File.Exists(Log.Bestand)) Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Log.Bestand}\"")); });
         menu.Items.Add(new ToolStripSeparator());
@@ -226,6 +233,7 @@ internal sealed class TrayApp : ApplicationContext
             _muis.Dispose();
             _dimmen.Dispose();
             _scripts.Dispose();
+            _titelbalk.Dispose();
         }
         base.Dispose(disposing);
     }

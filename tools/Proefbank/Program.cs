@@ -34,8 +34,33 @@ internal static partial class Program
     private static extern bool CreateProcess(string? app, string cmd, IntPtr pa, IntPtr ta, bool inherit, uint flags,
         IntPtr env, string? dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
     [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr h);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] private static extern IntPtr FindWindow(string? klasse, string titel);
+    [DllImport("user32.dll")] private static extern bool PrintWindow(IntPtr h, IntPtr hdc, uint flags);
+
+    /// <summary>Alleen met PROEFBANK_BEELDEN=&lt;map&gt;: opname van testvenster plus knopvenster, om het ontwerp te bekijken.</summary>
+    private static void BewaarBeeld(string naam, IntPtr venster, IntPtr knoppen)
+    {
+        var map = Environment.GetEnvironmentVariable("PROEFBANK_BEELDEN");
+        if (string.IsNullOrEmpty(map)) return;
+        var rv = RectVan(venster); var rk = RectVan(knoppen);
+        using var bmp = new Bitmap(rv.Breedte, Math.Max(1, rk.Onder - rv.Boven + 20));
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.Clear(Color.Gray);
+            IntPtr dc = g.GetHdc(); PrintWindow(venster, dc, 2); g.ReleaseHdc(dc);
+            using var kb = new Bitmap(rk.Breedte, rk.Hoogte);
+            using (var gk = Graphics.FromImage(kb)) { IntPtr d2 = gk.GetHdc(); PrintWindow(knoppen, d2, 0); gk.ReleaseHdc(d2); }
+            kb.MakeTransparent(Color.FromArgb(255, 1, 254));
+            g.DrawImage(kb, rk.Links - rv.Links, rk.Boven - rv.Boven);
+        }
+        Directory.CreateDirectory(map);
+        bmp.Save(Path.Combine(map, naam + ".png"));
+    }
 
     private static readonly List<(string naam, bool ok, string detail)> Uitslagen = new();
+
+    /// <summary>Eén regel per uitslag: tabs en regeleinden uit naam en detail halen.</summary>
+    private static string Plat(string s) => s.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ');
 
     [STAThread]
     private static int Main(string[] args)
@@ -47,7 +72,7 @@ internal static partial class Program
             try { Proeven(); ProevenDimmen(); }
             catch (Exception ex) { Uitslagen.Add(("onverwachte fout", false, ex.ToString().Replace('\n', ' '))); }
             File.WriteAllLines(Path.Combine(args[1], "uitslag.txt"),
-                Uitslagen.Select(u => $"{(u.ok ? 1 : 0)}\t{u.naam}\t{u.detail.Replace('\t', ' ')}"));
+                Uitslagen.Select(u => $"{(u.ok ? 1 : 0)}\t{Plat(u.naam)}\t{Plat(u.detail)}"));
             return 0;
         }
         if (args.Length < 1 || !File.Exists(args[0])) { Console.Error.WriteLine("Gebruik: Proefbank <Vensterbaas.exe>"); return 2; }
@@ -89,6 +114,7 @@ internal static partial class Program
         // Muisbeheer aan: de hook hangt aan het onzichtbare bureaublad en krijgt dus geen invoer van de gebruiker.
         inst.Muis = new MuisInstellingen { Wrap = true, AntiHaken = true };
         inst.Dimmen = new DimInstellingen { Stand = DimStand.AllesBehalveActief, Procent = 50 };
+        inst.Titelbalk = new TitelbalkInstellingen { Aan = true }; // standaard drie knoppen
         inst.Bewaar(Path.Combine(map, "instellingen.json"));
 
         IntPtr bureaublad = CreateDesktop(naam, IntPtr.Zero, IntPtr.Zero, 0, DESKTOP_ALL, IntPtr.Zero);
@@ -121,13 +147,16 @@ internal static partial class Program
             CloseHandle(pi2.hThread); CloseHandle(pi2.hProcess);
             using (var binnen = Process.GetProcessById(pi2.dwProcessId))
                 if (!binnen.WaitForExit(120_000)) { binnen.Kill(); Uitslagen.Add(("proefproces", false, "tijd op")); }
-            try { using var app = Process.GetProcessById(appPid); Uitslagen.Add(("app draait nog na alle proeven", !app.HasExited, $"pid {appPid}")); }
+            // De dimproef herstart Vensterbaas; app.pid wijst altijd naar het lopende exemplaar.
+            int huidig = int.TryParse(File.ReadAllText(Path.Combine(map, "app.pid")), out int hp) ? hp : appPid;
+            try { using var app = Process.GetProcessById(huidig); Uitslagen.Add(("app draait nog na alle proeven", !app.HasExited, $"pid {huidig}")); }
             catch (ArgumentException) { Uitslagen.Add(("app draait nog na alle proeven", false, "proces weg")); }
             var uitslagBestand = Path.Combine(map, "uitslag.txt");
             if (File.Exists(uitslagBestand))
                 foreach (var regel in File.ReadAllLines(uitslagBestand))
                 {
                     var d = regel.Split('\t');
+                    if (d.Length < 2) continue;
                     Uitslagen.Add((d[1], d[0] == "1", d.Length > 2 ? d[2] : ""));
                 }
             else Uitslagen.Add(("proefproces", false, "geen uitslag"));
@@ -241,6 +270,7 @@ internal static partial class Program
 
         ProefTriggers();
         ProefScripts();
+        ProefTitelbalk();
     }
 
     private static bool WachtOp(Func<bool> klaar, int ms)
@@ -296,6 +326,87 @@ internal static partial class Program
 
         k.Close(); s.Close(); r.Close();
         Pomp(200);
+    }
+
+    private static Rechthoek RectVan(IntPtr h)
+    {
+        Vensterbaas.Kern.Interop.NativeMethods.GetWindowRect(h, out var r);
+        return Rechthoek.VanRanden(r.Left, r.Top, r.Right, r.Bottom);
+    }
+
+    /// <summary>Titelbalkknoppen: knopvenster van Vensterbaas volgt het bovenste testvenster. Klikken alleen als bericht aan het knopvenster.</summary>
+    private static void ProefTitelbalk()
+    {
+        const int WM_LBUTTONDOWN = 0x0201, WM_LBUTTONUP = 0x0202;
+        var k = MaakVenster("Titelproef");
+        var vk = new Venster(k.Handle);
+        var werk = Scherm.VanVenster(k.Handle).Werkgebied;
+        vk.ZetRechthoek(new Rechthoek(werk.Links + 100, werk.Boven + 100, 900, 500));
+        Pomp(700);
+
+        IntPtr kv = FindWindow(null, "Vensterbaas titelbalkknoppen");
+        Uitslagen.Add(("titelbalk: knopvenster bestaat en zichtbaar", kv != IntPtr.Zero && Vensterbaas.Kern.Interop.NativeMethods.IsWindowVisible(kv), $"hwnd {kv}"));
+        if (kv == IntPtr.Zero) { k.Close(); return; }
+
+        long ex = Vensterbaas.Kern.Interop.NativeMethods.GetWindowLongPtr(kv, -20).ToInt64();
+        bool stijlOk = (ex & 0x80) != 0 && (ex & 0x08000000) != 0 && (ex & 0x8) != 0 && (ex & 0x40000) == 0;
+        Uitslagen.Add(("titelbalk: TOOLWINDOW|NOACTIVATE|TOPMOST, geen APPWINDOW", stijlOk, $"exstijl 0x{ex:X8}"));
+
+        // Titelbalk = van bovenrand venster tot bovenrand clientgebied; systeemknoppen volgens DWM (of terugval).
+        Rechthoek Sys()
+        {
+            var ruw = RectVan(k.Handle);
+            Rechthoek? dwm = null;
+            if (Vensterbaas.Kern.Interop.NativeMethods.DwmGetWindowAttribute(k.Handle, 5, out Vensterbaas.Kern.Interop.RECT kb, Marshal.SizeOf<Vensterbaas.Kern.Interop.RECT>()) == 0 && kb.Right > kb.Left)
+                dwm = Rechthoek.VanRanden(ruw.Links + kb.Left, ruw.Boven + kb.Top, ruw.Links + kb.Right, ruw.Boven + kb.Bottom);
+            Uitslagen.Add(("titelbalk: systeemknoppen", true, dwm is null ? "DWM gaf niets, terugval" : $"DWM {dwm}"));
+            return Titelbalk.Systeemknoppen(vk.Rechthoek, dwm, k.DeviceDpi / 96.0);
+        }
+        var knop = RectVan(kv);
+        var v = vk.Rechthoek;
+        int clientBoven = k.PointToScreen(Point.Empty).Y;
+        var sys = Sys();
+        bool binnen = knop.Links >= v.Links && knop.Boven >= v.Boven && knop.Onder <= clientBoven && knop.Rechts <= sys.Links && knop.Breedte > 0;
+        Uitslagen.Add(("titelbalk: binnen titelbalk, links van systeemknoppen", binnen,
+            $"knoppen {knop}, venster {v}, client boven {clientBoven}, systeemknoppen {sys}"));
+
+        // Verplaatsen: knopvenster schuift precies mee.
+        vk.ZetRechthoek(new Rechthoek(werk.Links + 250, werk.Boven + 180, 900, 500));
+        Pomp(500);
+        var knop2 = RectVan(kv);
+        Check("titelbalk: gaat mee bij verplaatsen", knop.Verschuif(150, 80), knop2);
+        BewaarBeeld("titelbalk", k.Handle, kv);
+
+        // Klik op de middelste knop (altijd bovenop) als bericht aan het knopvenster zelf.
+        void Klik(int x)
+        {
+            var lp = (IntPtr)((knop2.Hoogte / 2 << 16) | x);
+            SendMessage(kv, WM_LBUTTONDOWN, (IntPtr)1, lp);
+            SendMessage(kv, WM_LBUTTONUP, IntPtr.Zero, lp);
+            Pomp(400);
+        }
+        Klik(knop2.Breedte / 2);
+        bool bovenop = vk.AltijdBovenop;
+        BewaarBeeld("titelbalk-bovenop", k.Handle, kv);
+        Klik(knop2.Breedte / 2);
+        Uitslagen.Add(("titelbalk: klik 'altijd bovenop' aan en weer uit", bovenop && !vk.AltijdBovenop, $"na 1e klik {bovenop}, na 2e {vk.AltijdBovenop}"));
+
+        // Minimaliseren: knopvenster weg; herstellen: terug.
+        k.WindowState = FormWindowState.Minimized;
+        Pomp(600);
+        Uitslagen.Add(("titelbalk: verborgen bij minimaliseren", !Vensterbaas.Kern.Interop.NativeMethods.IsWindowVisible(kv), ""));
+        k.WindowState = FormWindowState.Normal;
+        Pomp(600);
+        Uitslagen.Add(("titelbalk: terug na herstellen", Vensterbaas.Kern.Interop.NativeMethods.IsWindowVisible(kv), RectVan(kv).ToString()));
+
+        // Geen titelbalk: verborgen.
+        k.FormBorderStyle = FormBorderStyle.None;
+        Pomp(600);
+        Uitslagen.Add(("titelbalk: verborgen zonder titelbalk", !Vensterbaas.Kern.Interop.NativeMethods.IsWindowVisible(kv), ""));
+
+        k.Close();
+        Pomp(500);
+        Uitslagen.Add(("titelbalk: verborgen na sluiten", !Vensterbaas.Kern.Interop.NativeMethods.IsWindowVisible(kv), ""));
     }
 
     /// <summary>Trigger "venster gemaakt, titel bevat 'Proef T' -> rechts-helft" uit de instellingen van de proefbank.</summary>
