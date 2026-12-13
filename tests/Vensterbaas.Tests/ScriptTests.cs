@@ -193,3 +193,25 @@ public class ScriptTests : IDisposable
         Assert.Contains("gekoppeld|via functie", _log);
     }
 }
+
+public class VoorbeeldscriptTests
+{
+    [Fact]
+    public void Voorbeeldscripts_compileren_en_draaien_zonder_venster()
+    {
+        Environment.SetEnvironmentVariable("VENSTERBAAS_MAP", Path.Combine(Path.GetTempPath(), "vb-test-gegevens"));
+        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        while (dir is not null && !File.Exists(Path.Combine(dir.FullName, "Vensterbaas.sln"))) dir = dir.Parent;
+        Assert.NotNull(dir);
+        var map = Path.Combine(dir!.FullName, "docs", "voorbeeldscripts");
+        var log = new List<string>();
+        var motor = new ScriptMotor(map) { Logger = (_, t) => { lock (log) log.Add(t); } };
+        Assert.True(motor.Namen().Count >= 2);
+        foreach (var naam in motor.Namen())
+        {
+            var u = motor.Voer("script:" + naam, null);
+            Assert.True(u.Gelukt, u.Melding);
+        }
+        Assert.All(log, r => Assert.Equal("geen doelvenster", r));
+    }
+}
