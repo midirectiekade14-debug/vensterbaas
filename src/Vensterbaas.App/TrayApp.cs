@@ -1,0 +1,226 @@
+using System.Diagnostics;
+using System.Drawing.Drawing2D;
+using Microsoft.Win32;
+using Vensterbaas.Kern;
+
+namespace Vensterbaas.App;
+
+internal sealed class TrayApp : ApplicationContext
+{
+    private const string RunSleutel = @"Software\Microsoft\Windows\CurrentVersion\Run";
+
+    private readonly NotifyIcon _icoon;
+    private readonly SneltoetsVenster _sneltoetsen = new();
+    private readonly VoorgrondVolger _voorgrond = new();
+    private readonly SnapModule _snap;
+    private readonly WallpaperModule _wallpaper;
+    private Instellingen _inst;
+
+    public TrayApp()
+    {
+        _inst = LaadVeilig();
+        _snap = new SnapModule(() => _inst.Snappen);
+        _wallpaper = new WallpaperModule(() => _inst.Wallpaper);
+        _sneltoetsen.Ingedrukt += VoerUit;
+
+        _icoon = new NotifyIcon
+        {
+            Icon = MaakPictogram(),
+            Text = "Vensterbaas",
+            Visible = true,
+            ContextMenuStrip = new ContextMenuStrip(),
+        };
+        _icoon.ContextMenuStrip.Opening += (_, _) => BouwMenu(_icoon.ContextMenuStrip);
+        BouwMenu(_icoon.ContextMenuStrip);
+        RegistreerSneltoetsen(melden: false);
+    }
+
+    private static Instellingen LaadVeilig()
+    {
+        try { return Instellingen.Laad(); }
+        catch (Exception ex)
+        {
+            Log.Schrijf("Instellingen onleesbaar, standaard gebruikt: " + ex.Message);
+            return Instellingen.Standaard();
+        }
+    }
+
+    private void RegistreerSneltoetsen(bool melden)
+    {
+        var problemen = _sneltoetsen.Registreer(_inst.Sneltoetsen);
+        foreach (var p in problemen) Log.Schrijf("Sneltoets " + p);
+        if (problemen.Count > 0 && melden)
+            _icoon.ShowBalloonTip(5000, "Vensterbaas", $"{problemen.Count} sneltoets(en) niet actief:\n" + string.Join("\n", problemen.Take(5)), ToolTipIcon.Warning);
+    }
+
+    private void VoerUit(string functieId)
+    {
+        var f = Functies.Zoek(functieId);
+        var doel = _voorgrond.Doel();
+        if (f is null || doel is null) return;
+        try { f.Uitvoeren(doel); }
+        catch (Exception ex) { Log.Schrijf($"Functie {functieId}: {ex.Message}"); }
+    }
+
+    private void BouwMenu(ContextMenuStrip menu)
+    {
+        menu.Items.Clear();
+        menu.Items.Add(new ToolStripLabel("Vensterbaas") { Font = new Font(menu.Font, FontStyle.Bold) });
+        menu.Items.Add(new ToolStripSeparator());
+
+        var functies = new ToolStripMenuItem("Functies (actief venster)");
+        var sneltoetsVan = _inst.Sneltoetsen.GroupBy(s => s.Functie, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().Toetsen, StringComparer.OrdinalIgnoreCase);
+        foreach (var groep in Functies.Alle.GroupBy(f => f.Groep))
+        {
+            var sub = new ToolStripMenuItem(groep.Key);
+            foreach (var f in groep)
+            {
+                var item = new ToolStripMenuItem(f.Naam, null, (_, _) => VoerUit(f.Id));
+                if (sneltoetsVan.TryGetValue(f.Id, out var t)) item.ShortcutKeyDisplayString = t;
+                sub.DropDownItems.Add(item);
+            }
+            functies.DropDownItems.Add(sub);
+        }
+        menu.Items.Add(functies);
+
+        var profielen = new ToolStripMenuItem("Vensterprofielen");
+        profielen.DropDownItems.Add("Huidige indeling opslaan…", null, (_, _) => ProfielOpslaan());
+        var namen = Profielen.Namen();
+        if (namen.Count > 0) profielen.DropDownItems.Add(new ToolStripSeparator());
+        foreach (var naam in namen)
+            profielen.DropDownItems.Add("Laad: " + naam, null, (_, _) => ProfielLaden(naam));
+        menu.Items.Add(profielen);
+
+        var wallpaper = new ToolStripMenuItem("Achtergrond");
+        wallpaper.DropDownItems.Add(new ToolStripMenuItem("Diashow aan", null, (_, _) =>
+        {
+            _inst.Wallpaper.Aan = !_inst.Wallpaper.Aan; Bewaar(); _wallpaper.Herlaad();
+        }) { Checked = _inst.Wallpaper.Aan });
+        wallpaper.DropDownItems.Add("Volgende afbeelding", null, (_, _) => _wallpaper.Volgende());
+        var schermen = Scherm.Alle();
+        foreach (var s in schermen)
+            wallpaper.DropDownItems.Add($"Kies map voor scherm {s.Nummer} ({s.Grenzen.Breedte}x{s.Grenzen.Hoogte})…", null, (_, _) => KiesWallpaperMap(s.Nummer));
+        menu.Items.Add(wallpaper);
+
+        menu.Items.Add(new ToolStripMenuItem("Window snapping", null, (_, _) =>
+        {
+            _inst.Snappen.Aan = !_inst.Snappen.Aan; Bewaar();
+        }) { Checked = _inst.Snappen.Aan });
+
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(new ToolStripMenuItem("Starten met Windows", null, (_, _) => ZetAutostart(!Autostart)) { Checked = Autostart });
+        menu.Items.Add("Instellingen openen (JSON)", null, (_, _) => Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Instellingen.Bestand}\"")));
+        menu.Items.Add("Instellingen herladen", null, (_, _) =>
+        {
+            _inst = LaadVeilig(); RegistreerSneltoetsen(melden: true); _wallpaper.Herlaad();
+        });
+        menu.Items.Add("Logboek openen", null, (_, _) => { if (File.Exists(Log.Bestand)) Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Log.Bestand}\"")); });
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add("Afsluiten", null, (_, _) => ExitThread());
+    }
+
+    private void Bewaar()
+    {
+        try { _inst.Bewaar(); } catch (Exception ex) { Log.Schrijf("Bewaren mislukt: " + ex.Message); }
+    }
+
+    private void ProfielOpslaan()
+    {
+        var naam = Vraag.Tekst("Vensterprofiel opslaan", "Naam van het profiel:", $"Indeling {DateTime.Now:dd-MM HH.mm}");
+        if (string.IsNullOrWhiteSpace(naam)) return;
+        var p = Profielen.Vastleggen(naam.Trim(), Venster.AlleAppVensters());
+        Profielen.Bewaar(p);
+        _icoon.ShowBalloonTip(3000, "Vensterbaas", $"Profiel '{p.Naam}' opgeslagen ({p.Vensters.Count} vensters).", ToolTipIcon.Info);
+    }
+
+    private void ProfielLaden(string naam)
+    {
+        var p = Profielen.Laad(naam);
+        if (p is null) return;
+        int n = Profielen.Toepassen(p);
+        _icoon.ShowBalloonTip(3000, "Vensterbaas", $"Profiel '{naam}': {n} van {p.Vensters.Count} vensters teruggezet.", ToolTipIcon.Info);
+    }
+
+    private void KiesWallpaperMap(int scherm)
+    {
+        using var dlg = new FolderBrowserDialog { Description = $"Map met achtergronden voor scherm {scherm}" };
+        if (dlg.ShowDialog() != DialogResult.OK) return;
+        var bestaand = _inst.Wallpaper.Schermen.FirstOrDefault(s => s.Scherm == scherm);
+        if (bestaand is null) _inst.Wallpaper.Schermen.Add(new WallpaperScherm { Scherm = scherm, Bron = dlg.SelectedPath });
+        else bestaand.Bron = dlg.SelectedPath;
+        _inst.Wallpaper.Aan = true;
+        Bewaar();
+        _wallpaper.Herlaad();
+    }
+
+    private static bool Autostart
+    {
+        get
+        {
+            using var k = Registry.CurrentUser.OpenSubKey(RunSleutel);
+            return k?.GetValue("Vensterbaas") is string;
+        }
+    }
+
+    private static void ZetAutostart(bool aan)
+    {
+        using var k = Registry.CurrentUser.CreateSubKey(RunSleutel);
+        if (aan) k.SetValue("Vensterbaas", $"\"{Environment.ProcessPath}\"");
+        else k.DeleteValue("Vensterbaas", throwOnMissingValue: false);
+    }
+
+    /// <summary>Pictogram: vier vensters in een raster, getekend in code (geen los bestand nodig).</summary>
+    private static Icon MaakPictogram()
+    {
+        using var bmp = new Bitmap(32, 32);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            g.Clear(Color.Transparent);
+            using var kader = new SolidBrush(Color.FromArgb(32, 32, 40));
+            g.FillRectangle(kader, 1, 3, 30, 26);
+            var kleuren = new[] { Color.FromArgb(70, 160, 255), Color.FromArgb(255, 180, 60), Color.FromArgb(90, 210, 120), Color.FromArgb(240, 90, 90) };
+            for (int i = 0; i < 4; i++)
+            {
+                using var b = new SolidBrush(kleuren[i]);
+                g.FillRectangle(b, 3 + (i % 2) * 14, 5 + (i / 2) * 12, 12, 10);
+            }
+        }
+        return Icon.FromHandle(bmp.GetHicon());
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _icoon.Visible = false;
+            _icoon.Dispose();
+            _sneltoetsen.Dispose();
+            _voorgrond.Dispose();
+            _snap.Dispose();
+            _wallpaper.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+}
+
+internal static class Vraag
+{
+    public static string? Tekst(string titel, string vraag, string standaard)
+    {
+        using var f = new Form
+        {
+            Text = titel, FormBorderStyle = FormBorderStyle.FixedDialog, StartPosition = FormStartPosition.CenterScreen,
+            MinimizeBox = false, MaximizeBox = false, ClientSize = new Size(380, 110), TopMost = true,
+        };
+        var label = new Label { Text = vraag, Left = 12, Top = 12, AutoSize = true };
+        var invoer = new TextBox { Text = standaard, Left = 12, Top = 36, Width = 356 };
+        var ok = new Button { Text = "Opslaan", DialogResult = DialogResult.OK, Left = 212, Top = 72, Width = 75 };
+        var annuleer = new Button { Text = "Annuleren", DialogResult = DialogResult.Cancel, Left = 293, Top = 72, Width = 75 };
+        f.Controls.AddRange(new Control[] { label, invoer, ok, annuleer });
+        f.AcceptButton = ok;
+        f.CancelButton = annuleer;
+        return f.ShowDialog() == DialogResult.OK ? invoer.Text : null;
+    }
+}

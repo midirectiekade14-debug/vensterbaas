@@ -1,0 +1,197 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using Vensterbaas.Kern;
+
+// Proefbank: draait Vensterbaas plus testvensters op een eigen, onzichtbaar bureaublad.
+// Muis, toetsenbord en vensters van de gebruiker blijven onaangeroerd: er wordt geen invoer nagebootst.
+// Gebruik: Proefbank <pad-naar-Vensterbaas.exe>
+
+namespace Proefbank;
+
+internal static class Program
+{
+    private const uint DESKTOP_ALL = 0x01FF | 0x000F0000;
+    private const int WM_SYSCOMMAND = 0x0112, SC_MOVE = 0xF010;
+    private const uint CREATE_NO_WINDOW = 0x08000000;
+
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct STARTUPINFO
+    {
+        public int cb; public string? lpReserved; public string? lpDesktop; public string? lpTitle;
+        public int dwX, dwY, dwXSize, dwYSize, dwXCountChars, dwYCountChars, dwFillAttribute, dwFlags;
+        public short wShowWindow, cbReserved2; public IntPtr lpReserved2, hStdInput, hStdOutput, hStdError;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PROCESS_INFORMATION { public IntPtr hProcess, hThread; public int dwProcessId, dwThreadId; }
+
+    [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr CreateDesktop(string name, IntPtr dev, IntPtr mode, uint flags, uint access, IntPtr sa);
+    [DllImport("user32.dll")] private static extern bool CloseDesktop(IntPtr h);
+    [DllImport("user32.dll")] private static extern bool ReleaseCapture();
+    [DllImport("user32.dll")] private static extern IntPtr SendMessage(IntPtr h, int msg, IntPtr w, IntPtr l);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool CreateProcess(string? app, string cmd, IntPtr pa, IntPtr ta, bool inherit, uint flags,
+        IntPtr env, string? dir, ref STARTUPINFO si, out PROCESS_INFORMATION pi);
+    [DllImport("kernel32.dll")] private static extern bool CloseHandle(IntPtr h);
+
+    private static readonly List<(string naam, bool ok, string detail)> Uitslagen = new();
+
+    [STAThread]
+    private static int Main(string[] args)
+    {
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2); // zelfde pixels als Vensterbaas
+        if (args.Length == 2 && args[0] == "--binnen")
+        {
+            try { Proeven(); }
+            catch (Exception ex) { Uitslagen.Add(("onverwachte fout", false, ex.ToString().Replace('\n', ' '))); }
+            File.WriteAllLines(Path.Combine(args[1], "uitslag.txt"),
+                Uitslagen.Select(u => $"{(u.ok ? 1 : 0)}\t{u.naam}\t{u.detail.Replace('\t', ' ')}"));
+            return 0;
+        }
+        if (args.Length < 1 || !File.Exists(args[0])) { Console.Error.WriteLine("Gebruik: Proefbank <Vensterbaas.exe>"); return 2; }
+        string exe = Path.GetFullPath(args[0]);
+        string naam = "VensterbaasProef-" + Environment.ProcessId;
+
+        // Eigen gegevensmap met snappen aan en zonder sneltoetsen (raakt de echte instellingen niet).
+        string map = Path.Combine(Path.GetTempPath(), naam);
+        Directory.CreateDirectory(map);
+        Environment.SetEnvironmentVariable("VENSTERBAAS_MAP", map);
+        var inst = new Instellingen { Snappen = new SnapInstellingen { Aan = true, Drempel = 20, NaarVensters = true } };
+        inst.Bewaar(Path.Combine(map, "instellingen.json"));
+
+        IntPtr bureaublad = CreateDesktop(naam, IntPtr.Zero, IntPtr.Zero, 0, DESKTOP_ALL, IntPtr.Zero);
+        if (bureaublad == IntPtr.Zero) { Console.Error.WriteLine("CreateDesktop mislukt: " + Marshal.GetLastWin32Error()); return 1; }
+
+        int appPid = 0;
+        try
+        {
+            var si = new STARTUPINFO { cb = Marshal.SizeOf<STARTUPINFO>(), lpDesktop = naam };
+            if (!CreateProcess(exe, $"\"{exe}\"", IntPtr.Zero, IntPtr.Zero, false, CREATE_NO_WINDOW, IntPtr.Zero,
+                    Path.GetDirectoryName(exe), ref si, out var pi))
+            {
+                Console.Error.WriteLine("Vensterbaas starten mislukt: " + Marshal.GetLastWin32Error());
+                return 1;
+            }
+            appPid = pi.dwProcessId;
+            CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
+            Thread.Sleep(2000);
+
+            // De proeven draaien in een eigen proces dat vanaf de start op het onzichtbare bureaublad leeft.
+            string zelf = Environment.ProcessPath!;
+            var si2 = new STARTUPINFO { cb = Marshal.SizeOf<STARTUPINFO>(), lpDesktop = naam };
+            if (!CreateProcess(zelf, $"\"{zelf}\" --binnen \"{map}\"", IntPtr.Zero, IntPtr.Zero, false, CREATE_NO_WINDOW,
+                    IntPtr.Zero, null, ref si2, out var pi2))
+            {
+                Console.Error.WriteLine("Proefproces starten mislukt: " + Marshal.GetLastWin32Error());
+                return 1;
+            }
+            CloseHandle(pi2.hThread); CloseHandle(pi2.hProcess);
+            using (var binnen = Process.GetProcessById(pi2.dwProcessId))
+                if (!binnen.WaitForExit(60_000)) { binnen.Kill(); Uitslagen.Add(("proefproces", false, "tijd op")); }
+            var uitslagBestand = Path.Combine(map, "uitslag.txt");
+            if (File.Exists(uitslagBestand))
+                foreach (var regel in File.ReadAllLines(uitslagBestand))
+                {
+                    var d = regel.Split('\t');
+                    Uitslagen.Add((d[1], d[0] == "1", d.Length > 2 ? d[2] : ""));
+                }
+            else Uitslagen.Add(("proefproces", false, "geen uitslag"));
+        }
+        finally
+        {
+            if (appPid != 0) try { Process.GetProcessById(appPid).Kill(); } catch { }
+            Thread.Sleep(300);
+            CloseDesktop(bureaublad);
+        }
+
+        foreach (var (n, ok, d) in Uitslagen) Console.WriteLine($"{(ok ? "OK  " : "FOUT")} {n,-40} {d}");
+        var log = Path.Combine(map, "log.txt");
+        if (File.Exists(log)) { Console.WriteLine("--- log Vensterbaas ---"); Console.Write(File.ReadAllText(log)); }
+        try { Directory.Delete(map, true); } catch { }
+        int fout = Uitslagen.Count(u => !u.ok);
+        Console.WriteLine($"{Uitslagen.Count - fout} van {Uitslagen.Count} geslaagd");
+        return fout == 0 ? 0 : 1;
+    }
+
+    private static Form MaakVenster(string titel)
+    {
+        var f = new Form { Text = titel, StartPosition = FormStartPosition.Manual, Bounds = new Rectangle(300, 300, 800, 500) };
+        f.Show();
+        Pomp(300);
+        return f;
+    }
+
+    private static void Pomp(int ms)
+    {
+        var sw = Stopwatch.StartNew();
+        while (sw.ElapsedMilliseconds < ms) { Application.DoEvents(); Thread.Sleep(10); }
+    }
+
+    /// <summary>Gaat de verplaats-lus van Windows in en meteen weer uit, precies zoals een sleepbeweging start en eindigt.</summary>
+    private static void SleepAlsGebruiker(Form f)
+    {
+        var klok = new System.Windows.Forms.Timer { Interval = 150 };
+        klok.Tick += (_, _) => { klok.Stop(); ReleaseCapture(); };
+        klok.Start();
+        SendMessage(f.Handle, WM_SYSCOMMAND, (IntPtr)SC_MOVE, IntPtr.Zero); // keert terug als de lus eindigt
+        klok.Dispose();
+        Pomp(700); // Vensterbaas reageert op MOVESIZEEND
+    }
+
+    private static void Check(string naam, Rechthoek verwacht, Rechthoek kreeg) =>
+        Uitslagen.Add((naam, verwacht == kreeg, $"verwacht {verwacht}, kreeg {kreeg}"));
+
+    private static void Proeven()
+    {
+        var a = MaakVenster("Proef A");
+        var va = new Venster(a.Handle);
+        var werk = Scherm.VanVenster(a.Handle).Werkgebied;
+        Uitslagen.Add(("werkgebied", true, werk.ToString()));
+
+        // 1. Snappen naar schermhoek: 12/15 px van de rand -> tegen de rand.
+        va.ZetRechthoek(new Rechthoek(werk.Links + 12, werk.Boven + 15, 800, 500)); Pomp(200);
+        SleepAlsGebruiker(a);
+        Check("snappen naar schermhoek", new Rechthoek(werk.Links, werk.Boven, 800, 500), va.Rechthoek);
+
+        // 2. Snappen naar rechteronderhoek.
+        va.ZetRechthoek(new Rechthoek(werk.Rechts - 800 - 9, werk.Onder - 500 - 18, 800, 500)); Pomp(200);
+        SleepAlsGebruiker(a);
+        Check("snappen naar rechteronderhoek", new Rechthoek(werk.Rechts - 800, werk.Onder - 500, 800, 500), va.Rechthoek);
+
+        // 3. Buiten de drempel: blijft staan.
+        var vrij = new Rechthoek(werk.Links + 300, werk.Boven + 300, 800, 500);
+        va.ZetRechthoek(vrij); Pomp(200);
+        SleepAlsGebruiker(a);
+        Check("buiten drempel blijft staan", vrij, va.Rechthoek);
+
+        // 4. Snappen tegen een buurvenster.
+        var b = MaakVenster("Proef B");
+        var vb = new Venster(b.Handle);
+        vb.ZetRechthoek(new Rechthoek(werk.Links + 200, werk.Boven + 200, 400, 600)); Pomp(200);
+        va.ZetRechthoek(new Rechthoek(werk.Links + 610, werk.Boven + 260, 800, 500)); Pomp(200);
+        SleepAlsGebruiker(a);
+        Check("snappen tegen buurvenster", new Rechthoek(werk.Links + 600, werk.Boven + 260, 800, 500), va.Rechthoek);
+
+        // 5. Functies zonder sneltoets, rechtstreeks op het venster.
+        foreach (var (id, ind) in new[] { ("links-helft", Indeling.LinkerHelft), ("rechts-onder", Indeling.RechtsOnder), ("midden-derde", Indeling.MiddenDerde) })
+        {
+            Functies.Zoek(id)!.Uitvoeren(va); Pomp(200);
+            Check($"functie {id}", Geometrie.Indeel(werk, ind, default), va.Rechthoek);
+        }
+
+        // 6. Vensterprofiel: vastleggen, door elkaar schuiven, terugzetten.
+        va.ZetRechthoek(new Rechthoek(werk.Links + 50, werk.Boven + 60, 700, 450));
+        vb.ZetRechthoek(new Rechthoek(werk.Links + 900, werk.Boven + 100, 500, 400)); Pomp(200);
+        var profiel = Profielen.Vastleggen("proef", Venster.AlleAppVensters().Where(v => v.Handle == a.Handle || v.Handle == b.Handle));
+        Uitslagen.Add(("profiel vastgelegd", profiel.Vensters.Count == 2, $"{profiel.Vensters.Count} vensters"));
+        va.ZetRechthoek(new Rechthoek(werk.Links + 400, werk.Boven + 400, 300, 300));
+        vb.ZetRechthoek(new Rechthoek(werk.Links + 10, werk.Boven + 10, 300, 300)); Pomp(200);
+        Profielen.Toepassen(profiel); Pomp(300);
+        Check("profiel zet A terug", new Rechthoek(werk.Links + 50, werk.Boven + 60, 700, 450), va.Rechthoek);
+        Check("profiel zet B terug", new Rechthoek(werk.Links + 900, werk.Boven + 100, 500, 400), vb.Rechthoek);
+
+        a.Close(); b.Close();
+        Pomp(200);
+    }
+}
