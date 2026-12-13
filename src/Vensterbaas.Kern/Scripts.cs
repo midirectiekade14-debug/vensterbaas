@@ -103,6 +103,9 @@ public sealed class ScriptMotor
     }
 
     /// <summary>De motor van de app: scripts in &lt;gegevensmap&gt;/scripts.</summary>
+    /// <summary>Verbiedt het beheerdersbeleid scripts? Geldt voor elke route: menu, sneltoets, trigger, losse code.</summary>
+    public Func<bool> Verboden { get; set; } = () => Beleid.Huidig.ScriptsGeblokkeerd;
+
     public static ScriptMotor Standaard { get; } = new(Path.Combine(Instellingen.Map, "scripts"));
 
     public string Map { get; }
@@ -196,6 +199,7 @@ public sealed class ScriptMotor
 
     private ScriptUitkomst Draai(string naam, string sleutel, string pad, DateTime stempel, string code, Venster? venster)
     {
+        if (Verboden()) return Meld(new ScriptUitkomst(naam, false, "scripts zijn uitgeschakeld door de beheerder"));
         Gecompileerd c;
         try { c = Compileer(sleutel, pad, stempel, code); }
         catch (Exception ex) { return Meld(new ScriptUitkomst(naam, false, ex.Message, Compileerfout: true)); }

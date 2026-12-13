@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions" revision="1.0" schemaVersion="1.0">
+  <displayName>Vensterbaas</displayName>
+  <description>Vensterbaas policies</description>
+  <resources>
+    <stringTable>
+      <string id="Vensterbaas">Vensterbaas</string>
+      <string id="Ondersteund">Windows 10 or later</string>
+      <string id="UitSnappen">Turn off Window snapping</string>
+      <string id="UitSnappen_Uitleg">Windows no longer snap to edges and neighbours.</string>
+      <string id="UitMuisbeheer">Turn off Mouse management</string>
+      <string id="UitMuisbeheer_Uitleg">Cursor wrapping and anti-sticking are off.</string>
+      <string id="UitDimmen">Turn off Monitor dimming</string>
+      <string id="UitDimmen_Uitleg">Monitors are not dimmed.</string>
+      <string id="UitTriggers">Turn off Triggers</string>
+      <string id="UitTriggers_Uitleg">Triggers do not run.</string>
+      <string id="UitScripts">Turn off Scripted functions</string>
+      <string id="UitScripts_Uitleg">Scripted functions cannot run.</string>
+      <string id="UitTaakbalk">Turn off Taskbar per monitor</string>
+      <string id="UitTaakbalk_Uitleg">No extra taskbars are shown.</string>
+      <string id="UitAltTab">Turn off Alt+Tab switcher</string>
+      <string id="UitAltTab_Uitleg">The custom Alt+Tab switcher is off; the Windows one works.</string>
+      <string id="UitSchermbeveiliging">Turn off Screen saver</string>
+      <string id="UitSchermbeveiliging_Uitleg">The built-in screen saver does not start.</string>
+      <string id="UitTweaks">Turn off Tweaks</string>
+      <string id="UitTweaks_Uitleg">The Windows tweaks are not available.</string>
+      <string id="ScriptsVerbieden">Forbid all scripts</string>
+      <string id="ScriptsVerbieden_Uitleg">Vensterbaas runs no script at all: not from the menu, a hotkey, a trigger or inline code.</string>
+      <string id="InstellingenVergrendelen">Lock settings</string>
+      <string id="InstellingenVergrendelen_Uitleg">The user cannot change instellingen.json through the Vensterbaas menu.</string>
+      <string id="WallpaperMap">Fixed wallpaper folder</string>
+      <string id="WallpaperMap_Uitleg">All monitors show a slideshow from this folder; the user cannot change it.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="WallpaperMap">
+        <textBox refId="Map"><label>Folder:</label></textBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

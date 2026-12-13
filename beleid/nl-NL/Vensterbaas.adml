@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions" revision="1.0" schemaVersion="1.0">
+  <displayName>Vensterbaas</displayName>
+  <description>Beleid voor Vensterbaas</description>
+  <resources>
+    <stringTable>
+      <string id="Vensterbaas">Vensterbaas</string>
+      <string id="Ondersteund">Windows 10 of nieuwer</string>
+      <string id="UitSnappen">Window snapping uitschakelen</string>
+      <string id="UitSnappen_Uitleg">Vensters schuiven niet meer tegen randen en buurvensters.</string>
+      <string id="UitMuisbeheer">Muisbeheer uitschakelen</string>
+      <string id="UitMuisbeheer_Uitleg">De muis loopt niet door langs randen en anti-haken staat uit.</string>
+      <string id="UitDimmen">Schermen dimmen uitschakelen</string>
+      <string id="UitDimmen_Uitleg">Schermen worden niet gedimd.</string>
+      <string id="UitTriggers">Triggers uitschakelen</string>
+      <string id="UitTriggers_Uitleg">Triggers worden niet uitgevoerd.</string>
+      <string id="UitScripts">Scripted functions uitschakelen</string>
+      <string id="UitScripts_Uitleg">Scripted functions kunnen niet worden uitgevoerd.</string>
+      <string id="UitTaakbalk">Taakbalk per scherm uitschakelen</string>
+      <string id="UitTaakbalk_Uitleg">Er komen geen extra taakbalken.</string>
+      <string id="UitAltTab">Alt+Tab-wisselaar uitschakelen</string>
+      <string id="UitAltTab_Uitleg">De eigen Alt+Tab-wisselaar staat uit; die van Windows werkt.</string>
+      <string id="UitSchermbeveiliging">Schermbeveiliging uitschakelen</string>
+      <string id="UitSchermbeveiliging_Uitleg">De eigen schermbeveiliging start niet.</string>
+      <string id="UitTweaks">Tweaks uitschakelen</string>
+      <string id="UitTweaks_Uitleg">De Windows-tweaks zijn niet beschikbaar.</string>
+      <string id="ScriptsVerbieden">Scripts helemaal verbieden</string>
+      <string id="ScriptsVerbieden_Uitleg">Vensterbaas voert geen enkel script uit: niet vanuit het menu, een sneltoets, een trigger of losse code.</string>
+      <string id="InstellingenVergrendelen">Instellingen vergrendelen</string>
+      <string id="InstellingenVergrendelen_Uitleg">De gebruiker kan instellingen.json niet wijzigen via het menu van Vensterbaas.</string>
+      <string id="WallpaperMap">Vaste wallpapermap</string>
+      <string id="WallpaperMap_Uitleg">Alle schermen tonen een diashow uit deze map; de gebruiker kan dit niet wijzigen.</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="WallpaperMap">
+        <textBox refId="Map"><label>Map:</label></textBox>
+      </presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

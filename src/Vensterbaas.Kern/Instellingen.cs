@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
 
 namespace Vensterbaas.Kern;
@@ -67,6 +68,22 @@ public sealed class Instellingen
     public TaakbalkInstellingen Taakbalk { get; set; } = new();
     public SchermbeveiligingInstellingen Schermbeveiliging { get; set; } = new();
 
+    /// <summary>Beheerdersbeleid dat over deze instellingen ligt.</summary>
+    [JsonIgnore] public Beleid Beleid { get; private set; } = Beleid.Geen;
+    private JsonNode? _eigen;
+    private IReadOnlyList<string> _vastePaden = Array.Empty<string>();
+
+    /// <summary>Legt het beleid eroverheen; zonder <paramref name="register"/> uit het echte register (alleen lezen).</summary>
+    public Instellingen MetBeleid(IBeleidRegister? register = null)
+    {
+        var beleid = Beleid.Lees(register ?? new EchtBeleidRegister());
+        if (register is null) Beleid.Huidig = beleid;
+        _eigen = JsonSerializer.SerializeToNode(this, Json);
+        _vastePaden = beleid.Toepassen(this);
+        Beleid = beleid;
+        return this;
+    }
+
     /// <summary>Gegevensmap; VENSTERBAAS_MAP wijst een andere map aan (proefbank, draagbare installatie).</summary>
     public static string Map =>
         Environment.GetEnvironmentVariable("VENSTERBAAS_MAP") is { Length: > 0 } eigen
@@ -105,24 +122,27 @@ public sealed class Instellingen
         },
     };
 
-    public static Instellingen Laad(string? pad = null)
+    public static Instellingen Laad(string? pad = null, IBeleidRegister? register = null)
     {
         pad ??= Bestand;
         if (!File.Exists(pad))
         {
             var std = Standaard();
             std.Bewaar(pad);
-            return std;
+            return std.MetBeleid(register);
         }
-        return JsonSerializer.Deserialize<Instellingen>(File.ReadAllText(pad), Json) ?? Standaard();
+        return (JsonSerializer.Deserialize<Instellingen>(File.ReadAllText(pad), Json) ?? Standaard()).MetBeleid(register);
     }
 
     public void Bewaar(string? pad = null)
     {
+        if (Beleid.Vergrendeld) return;
         pad ??= Bestand;
         Directory.CreateDirectory(Path.GetDirectoryName(pad)!);
         var tmp = pad + ".tmp";
-        File.WriteAllText(tmp, JsonSerializer.Serialize(this, Json));
+        File.WriteAllText(tmp, _vastePaden.Count == 0
+            ? JsonSerializer.Serialize(this, Json)
+            : Beleid.ZonderBeleid(this, _eigen!, _vastePaden));
         File.Move(tmp, pad, overwrite: true);
     }
 }

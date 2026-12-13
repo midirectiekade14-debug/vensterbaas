@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitions xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions" revision="1.0" schemaVersion="1.0">
+  <policyNamespaces>
+    <target prefix="vensterbaas" namespace="Vensterbaas.Policies.Vensterbaas" />
+    <using prefix="windows" namespace="Microsoft.Policies.Windows" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <supportedOn>
+    <definitions>
+      <definition name="Ondersteund" displayName="$(string.Ondersteund)" />
+    </definitions>
+  </supportedOn>
+  <categories>
+    <category name="Vensterbaas" displayName="$(string.Vensterbaas)" />
+  </categories>
+  <policies>
+    <policy name="UitSnappen" class="Both" displayName="$(string.UitSnappen)" explainText="$(string.UitSnappen_Uitleg)" key="Software\Policies\Vensterbaas" valueName="UitSnappen">
+      <parentCategory ref="Vensterbaas" />
+      <supportedOn ref="Ondersteund" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="UitMuisbeheer" class="Both" displayName="$(string.UitMuisbeheer)" explainText="$(string.UitMuisbeheer_Uitleg)" key="Software\Policies\Vensterbaas" valueName="UitMuisbeheer">
+      <parentCategory ref="Vensterbaas" />
+      <supportedOn ref="Ondersteund" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="UitDimmen" class="Both" displayName="$(string.UitDimmen)" explainText="$(string.UitDimmen_Uitleg)" key="Software\Policies\Vensterbaas" valueName="UitDimmen">
+      <parentCategory ref="Vensterbaas" />
+      <supportedOn ref="Ondersteund" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="UitTriggers" class="Both" displayName="$(string.UitTriggers)" explainText="$(string.UitTriggers_Uitleg)" key="Software\Policies\Vensterbaas" valueName="UitTriggers">
+      <parentCategory ref="Vensterbaas" />
+      <supportedOn ref="Ondersteund" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="UitScripts" class="Both" displayName="$(string.UitScripts)" explainText="$(string.UitScripts_Uitleg)" key="Software\Policies\Vensterbaas" valueName="UitScripts">
+      <parentCategory ref="Vensterbaas" />
+      <supportedOn ref="Ondersteund" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="UitTaakbalk" class="Both" displayName="$(string.UitTaakbalk)" explainText="$(string.UitTaakbalk_Uitleg)" key="Software\Policies\Vensterbaas" valueName="UitTaakbalk">
+      <parentCategory ref="Vensterbaas" />
+      <supportedOn ref="Ondersteund" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="UitAltTab" class="Both" displayName="$(string.UitAltTab)" explainText="$(string.UitAltTab_Uitleg)" key="Software\Policies\Vensterbaas" valueName="UitAltTab">
+      <parentCategory ref="Vensterbaas" />
+      <supportedOn ref="Ondersteund" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="UitSchermbeveiliging" class="Both" displayName="$(string.UitSchermbeveiliging)" explainText="$(string.UitSchermbeveiliging_Uitleg)" key="Software\Policies\Vensterbaas" valueName="UitSchermbeveiliging">
+      <parentCategory ref="Vensterbaas" />
+      <supportedOn ref="Ondersteund" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="UitTweaks" class="Both" displayName="$(string.UitTweaks)" explainText="$(string.UitTweaks_Uitleg)" key="Software\Policies\Vensterbaas" valueName="UitTweaks">
+      <parentCategory ref="Vensterbaas" />
+      <supportedOn ref="Ondersteund" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="ScriptsVerbieden" class="Both" displayName="$(string.ScriptsVerbieden)" explainText="$(string.ScriptsVerbieden_Uitleg)" key="Software\Policies\Vensterbaas" valueName="ScriptsVerbieden">
+      <parentCategory ref="Vensterbaas" />
+      <supportedOn ref="Ondersteund" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="InstellingenVergrendelen" class="Both" displayName="$(string.InstellingenVergrendelen)" explainText="$(string.InstellingenVergrendelen_Uitleg)" key="Software\Policies\Vensterbaas" valueName="InstellingenVergrendelen">
+      <parentCategory ref="Vensterbaas" />
+      <supportedOn ref="Ondersteund" />
+      <enabledValue><decimal value="1" /></enabledValue>
+      <disabledValue><decimal value="0" /></disabledValue>
+    </policy>
+    <policy name="WallpaperMap" class="Both" displayName="$(string.WallpaperMap)" explainText="$(string.WallpaperMap_Uitleg)" key="Software\Policies\Vensterbaas" presentation="$(presentation.WallpaperMap)">
+      <parentCategory ref="Vensterbaas" />
+      <supportedOn ref="Ondersteund" />
+      <elements>
+        <text id="Map" valueName="WallpaperMap" required="true" />
+      </elements>
+    </policy>
+  </policies>
+</policyDefinitions>
