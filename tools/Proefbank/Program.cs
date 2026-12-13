@@ -72,7 +72,7 @@ internal static partial class Program
         if (args.Length == 3 && args[0] == "--binnen")
         {
             Map = args[1]; Exe = args[2];
-            try { Proeven(); ProevenAltTab(); ProevenDimmen(); ProevenIconen(); ProefTaakbalk(); }
+            try { Proeven(); ProevenAltTab(); ProevenDimmen(); ProevenIconen(); ProefTaakbalk(); ProevenSchermbeveiliging(); }
             catch (Exception ex) { Uitslagen.Add(("onverwachte fout", false, ex.ToString().Replace('\n', ' '))); }
             File.WriteAllLines(Path.Combine(args[1], "uitslag.txt"),
                 Uitslagen.Select(u => $"{(u.ok ? 1 : 0)}\t{Plat(u.naam)}\t{Plat(u.detail)}"));
@@ -151,7 +151,7 @@ internal static partial class Program
             }
             CloseHandle(pi2.hThread); CloseHandle(pi2.hProcess);
             using (var binnen = Process.GetProcessById(pi2.dwProcessId))
-                if (!binnen.WaitForExit(120_000)) { binnen.Kill(); Uitslagen.Add(("proefproces", false, "tijd op")); }
+                if (!binnen.WaitForExit(180_000)) { binnen.Kill(); Uitslagen.Add(("proefproces", false, "tijd op")); }
             // De dimproef herstart Vensterbaas; app.pid wijst altijd naar het lopende exemplaar.
             int huidig = int.TryParse(File.ReadAllText(Path.Combine(map, "app.pid")), out int hp) ? hp : appPid;
             try { using var app = Process.GetProcessById(huidig); Uitslagen.Add(("app draait nog na alle proeven", !app.HasExited, $"pid {huidig}")); }

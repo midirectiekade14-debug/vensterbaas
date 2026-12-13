@@ -65,6 +65,7 @@ public sealed class Instellingen
     public TitelbalkInstellingen Titelbalk { get; set; } = new();
     public AltTabInstellingen AltTab { get; set; } = new();
     public TaakbalkInstellingen Taakbalk { get; set; } = new();
+    public SchermbeveiligingInstellingen Schermbeveiliging { get; set; } = new();
 
     /// <summary>Gegevensmap; VENSTERBAAS_MAP wijst een andere map aan (proefbank, draagbare installatie).</summary>
     public static string Map =>
