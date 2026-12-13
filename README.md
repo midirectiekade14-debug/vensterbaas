@@ -37,6 +37,10 @@ Na wijzigen: traymenu, *Instellingen herladen*.
 Traymenu *Bureaubladiconen*: *Indeling opslaan…* legt naam en positie van elk bureaubladicoon vast, plus de schermindeling, in `<gegevensmap>\iconen\<naam>.json`. *Laden: <naam>* zet ze terug: koppelen op naam, nieuwe en verdwenen iconen worden overgeslagen en geteld. Is de schermindeling veranderd, dan gaat elk icoon naar dezelfde relatieve plek op het scherm met hetzelfde volgnummer. Staat *automatisch schikken* of *uitlijnen op raster* aan, dan meldt Vensterbaas dat, want Windows kan de iconen dan verschuiven.
 Alleen-lezen controle van het echte bureaublad: `Proefbank.exe --lees-bureaublad`.
 
+## Alt+Tab-wisselaar (fase 3)
+Traymenu *Alt+Tab-wisselaar* (standaard uit). Aan: Alt+Tab en Alt+Shift+Tab openen een eigen wisselaar; Alt loslaten kiest, Esc annuleert. Standen in `instellingen.json` onder `AltTab.Stand`: `DitScherm` (alleen vensters van het huidige scherm), `AlleVensters`, `AlleSchermenEigen` (op elk scherm een wisselaar met de eigen vensters), `AlleSchermenAlles`. `AltTab.SchermVan`: `ActiefVenster` of `Muis`.
+De toetsenbordhook slikt alleen Tab en Esc, nooit Alt; faalt de hook, dan werkt Windows' eigen Alt+Tab. Proefroute zonder toetsen: bericht `Vensterbaas.AltTab.Proef` (wParam 0 open, 1 volgende, 2 vorige, 3 kies, 4 annuleer) aan het venster "Vensterbaas Alt+Tab ontvanger".
+
 ## Bouwen en testen
 ```powershell
 dotnet build -c Release

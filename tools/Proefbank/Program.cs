@@ -71,7 +71,7 @@ internal static partial class Program
         if (args.Length == 3 && args[0] == "--binnen")
         {
             Map = args[1]; Exe = args[2];
-            try { Proeven(); ProevenDimmen(); ProevenIconen(); }
+            try { Proeven(); ProevenAltTab(); ProevenDimmen(); ProevenIconen(); }
             catch (Exception ex) { Uitslagen.Add(("onverwachte fout", false, ex.ToString().Replace('\n', ' '))); }
             File.WriteAllLines(Path.Combine(args[1], "uitslag.txt"),
                 Uitslagen.Select(u => $"{(u.ok ? 1 : 0)}\t{Plat(u.naam)}\t{Plat(u.detail)}"));
@@ -117,6 +117,7 @@ internal static partial class Program
         inst.Muis = new MuisInstellingen { Wrap = true, AntiHaken = true };
         inst.Dimmen = new DimInstellingen { Stand = DimStand.AllesBehalveActief, Procent = 50 };
         inst.Titelbalk = new TitelbalkInstellingen { Aan = true }; // standaard drie knoppen
+        inst.AltTab = new AltTabInstellingen { Aan = true, Stand = AltTabStand.DitScherm }; // hook hangt aan het onzichtbare bureaublad
         inst.Bewaar(Path.Combine(map, "instellingen.json"));
 
         IntPtr bureaublad = CreateDesktop(naam, IntPtr.Zero, IntPtr.Zero, 0, DESKTOP_ALL, IntPtr.Zero);
