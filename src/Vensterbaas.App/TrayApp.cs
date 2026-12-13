@@ -19,6 +19,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly DimModule _dimmen;
     private readonly ScriptModule _scripts;
     private readonly TitelbalkModule _titelbalk;
+    private readonly TaakbalkModule _taakbalk;
     private Instellingen _inst;
 
     public TrayApp()
@@ -31,6 +32,7 @@ internal sealed class TrayApp : ApplicationContext
         _dimmen = new DimModule(() => _inst.Dimmen);
         _scripts = new ScriptModule((titel, tekst) => _icoon?.ShowBalloonTip(5000, titel, tekst, ToolTipIcon.Warning));
         _titelbalk = new TitelbalkModule(() => _inst.Titelbalk);
+        _taakbalk = new TaakbalkModule(() => _inst.Taakbalk);
         _sneltoetsen.Ingedrukt += VoerUit;
 
         _icoon = new NotifyIcon
@@ -136,13 +138,17 @@ internal sealed class TrayApp : ApplicationContext
         {
             _inst.Titelbalk.Aan = !_inst.Titelbalk.Aan; Bewaar(); _titelbalk.Herlaad();
         }) { Checked = _inst.Titelbalk.Aan });
+        menu.Items.Add(new ToolStripMenuItem("Taakbalk per scherm", null, (_, _) =>
+        {
+            _inst.Taakbalk.Aan = !_inst.Taakbalk.Aan; Bewaar(); _taakbalk.Herlaad();
+        }) { Checked = _inst.Taakbalk.Aan });
 
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Starten met Windows", null, (_, _) => ZetAutostart(!Autostart)) { Checked = Autostart });
         menu.Items.Add("Instellingen openen (JSON)", null, (_, _) => Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Instellingen.Bestand}\"")));
         menu.Items.Add("Instellingen herladen", null, (_, _) =>
         {
-            _inst = LaadVeilig(); RegistreerSneltoetsen(melden: true); _wallpaper.Herlaad(); _triggers.Herlaad(); _muis.Herlaad(); _dimmen.Herlaad(); _titelbalk.Herlaad();
+            _inst = LaadVeilig(); RegistreerSneltoetsen(melden: true); _wallpaper.Herlaad(); _triggers.Herlaad(); _muis.Herlaad(); _dimmen.Herlaad(); _titelbalk.Herlaad(); _taakbalk.Herlaad();
         });
         menu.Items.Add("Logboek openen", null, (_, _) => { if (File.Exists(Log.Bestand)) Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Log.Bestand}\"")); });
         menu.Items.Add(new ToolStripSeparator());
@@ -234,6 +240,7 @@ internal sealed class TrayApp : ApplicationContext
             _dimmen.Dispose();
             _scripts.Dispose();
             _titelbalk.Dispose();
+            _taakbalk.Dispose();
         }
         base.Dispose(disposing);
     }

@@ -33,6 +33,13 @@ Acties, in volgorde: `functie` (id uit het traymenu, op het venster) of `program
 ```
 Na wijzigen: traymenu, *Instellingen herladen*.
 
+## Taakbalk per scherm (fase 3)
+Traymenu *Taakbalk per scherm*, of `Taakbalk` in `instellingen.json` (standaard uit):
+`Schermen` leeg = alle schermen behalve het hoofdscherm, anders de gekozen nummers (1, 2, ... van links naar rechts);
+`Positie` `Onder` of `Boven`; `KnopBreedte` in logische pixels (knoppen krimpen bij veel vensters); `ToonKlok`.
+Elke balk is een appbar (`SHAppBarMessage`), dus het werkgebied van dat scherm krimpt mee. Klik = activeren of
+minimaliseren, middelklik = sluiten, rechtsklik = naar ander scherm / altijd bovenop / sluiten; boven een knop blijven = voorbeeld.
+
 ## Bouwen en testen
 ```powershell
 dotnet build -c Release
