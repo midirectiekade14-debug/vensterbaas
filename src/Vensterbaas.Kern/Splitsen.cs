@@ -1,3 +1,5 @@
+using Vensterbaas.Kern.Interop;
+
 namespace Vensterbaas.Kern;
 
 /// <summary>Eén deel van een gesplitst scherm, als fracties (0..1) van het werkgebied.</summary>
@@ -15,7 +17,10 @@ public sealed class SplitsDeel
     }
 }
 
-/// <summary>Monitor Splitting: per scherm (sleutel = apparaatnaam zoals \\.\DISPLAY1) een lijst delen.</summary>
+/// <summary>
+/// Monitor Splitting: per scherm een lijst delen. Sleutel = stabiele monitor-id (devicepath uit DisplayConfigGetDeviceInfo),
+/// of de apparaatnaam (\\.\DISPLAY1) als de id niet te lezen is. Oude JSON met alleen apparaatnamen wordt stil gemigreerd.
+/// </summary>
 public sealed class SplitsInstellingen
 {
     public Dictionary<string, List<SplitsDeel>> Schermen { get; set; } = new(StringComparer.OrdinalIgnoreCase);
@@ -33,6 +38,84 @@ public static class Splitsen
 {
     /// <summary>De splitsing die de app gebruikt; null = niets gesplitst. Gezet door de SplitsModule (of een proef).</summary>
     public static volatile SplitsInstellingen? Actief;
+
+    /// <summary>Apparaatnaam → monitor-id van de huidige schermen; gezet door de SplitsModule (LeesMonitorIds). Leeg = alleen apparaatnamen.</summary>
+    public static volatile IReadOnlyDictionary<string, string> Ids = new Dictionary<string, string>();
+
+    /// <summary>Sleutel waaronder de splitsing van dit scherm bewaard wordt: monitor-id, anders de apparaatnaam.</summary>
+    public static string Sleutel(Scherm s, IReadOnlyDictionary<string, string>? ids) =>
+        ids is not null && ids.TryGetValue(s.Apparaat, out var id) && !string.IsNullOrWhiteSpace(id) ? id : s.Apparaat;
+
+    /// <summary>Delen van dit scherm: eerst op monitor-id, dan (niet gemigreerd of id onleesbaar) op apparaatnaam.</summary>
+    public static List<SplitsDeel>? DelenVan(SplitsInstellingen? inst, Scherm s, IReadOnlyDictionary<string, string>? ids)
+    {
+        if (inst is null) return null;
+        if (Zoek(inst, Sleutel(s, ids)) is { } opId) return opId;
+        return Zoek(inst, s.Apparaat);
+    }
+
+    private static List<SplitsDeel>? Zoek(SplitsInstellingen inst, string sleutel)
+    {
+        foreach (var (k, v) in inst.Schermen)
+            if (string.Equals(k, sleutel, StringComparison.OrdinalIgnoreCase)) return v;
+        return null;
+    }
+
+    /// <summary>Zet de splitsing van dit scherm (null = uit) onder zijn sleutel en ruimt oude sleutels van hetzelfde scherm op.</summary>
+    public static void Zet(SplitsInstellingen inst, Scherm s, IReadOnlyDictionary<string, string>? ids, List<SplitsDeel>? delen)
+    {
+        var sleutel = Sleutel(s, ids);
+        foreach (var k in inst.Schermen.Keys.Where(k => string.Equals(k, sleutel, StringComparison.OrdinalIgnoreCase)
+                     || string.Equals(k, s.Apparaat, StringComparison.OrdinalIgnoreCase)).ToList())
+            inst.Schermen.Remove(k);
+        if (delen is not null) inst.Schermen[sleutel] = delen;
+    }
+
+    /// <summary>
+    /// Zet sleutels die nog een apparaatnaam zijn om naar de monitor-id van dat scherm, als die bekend is.
+    /// Staat er al een splitsing onder de id, dan wint die en vervalt de oude. Geeft true als er iets veranderde.
+    /// </summary>
+    public static bool Migreer(SplitsInstellingen inst, IReadOnlyDictionary<string, string> ids)
+    {
+        bool veranderd = false;
+        foreach (var k in inst.Schermen.Keys.ToList())
+        {
+            var id = ids.FirstOrDefault(p => string.Equals(p.Key, k, StringComparison.OrdinalIgnoreCase)).Value;
+            if (string.IsNullOrWhiteSpace(id) || string.Equals(id, k, StringComparison.OrdinalIgnoreCase)) continue;
+            if (Zoek(inst, id) is null) inst.Schermen[id] = inst.Schermen[k];
+            inst.Schermen.Remove(k);
+            veranderd = true;
+        }
+        return veranderd;
+    }
+
+    private static string? _laatsteFout; // zelfde fout maar één keer loggen
+
+    /// <summary>Leest (alleen lezen) per actief scherm apparaatnaam → monitor-id. Lukt dat niet, dan een lege lijst.</summary>
+    public static Dictionary<string, string> LeesMonitorIds()
+    {
+        var uit = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        try
+        {
+            var alle = Ccd.Lees(Ccd.QDC_ONLY_ACTIVE_PATHS);
+            var ids = MonitorProfielen.LeesIds(alle);
+            for (int i = 0; i < alle.Paden.Length; i++)
+            {
+                var p = alle.Paden[i];
+                if ((p.flags & Ccd.DISPLAYCONFIG_PATH_ACTIVE) == 0 || ids[i] is not { } n) continue;
+                if (Ccd.BronNaam(p.sourceInfo.adapterId, p.sourceInfo.id) is { Length: > 0 } naam)
+                    uit.TryAdd(naam, n.Id); // kloon: eerste monitor wint
+            }
+        }
+        catch (Exception ex)
+        {
+            if (ex.Message != _laatsteFout) Log.Schrijf("Splitsen: monitor-ids niet te lezen, terugval op apparaatnaam: " + ex.Message);
+            _laatsteFout = ex.Message;
+            return uit;
+        }
+        _laatsteFout = null;
+        return uit;
+    }
 
     public static List<SplitsDeel> Kolommen(int aantal) =>
         Enumerable.Range(0, Math.Max(1, aantal)).Select(i => new SplitsDeel((double)i / aantal, 0, 1.0 / aantal, 1)).ToList();
@@ -101,13 +184,12 @@ public static class Splitsen
     /// (zelfde Handle en Apparaat, Deel = 1..n). Nummers lopen door: schermen in hun eigen volgorde (links→rechts),
     /// binnen een scherm de delen in leesvolgorde.
     /// </summary>
-    public static List<Scherm> Virtueel(IReadOnlyList<Scherm> fysiek, SplitsInstellingen? inst)
+    public static List<Scherm> Virtueel(IReadOnlyList<Scherm> fysiek, SplitsInstellingen? inst, IReadOnlyDictionary<string, string>? ids = null)
     {
         var uit = new List<Scherm>();
         foreach (var s in fysiek)
         {
-            List<SplitsDeel>? fr = null;
-            inst?.Schermen.TryGetValue(s.Apparaat, out fr);
+            var fr = DelenVan(inst, s, ids);
             var werk = Delen(s.Werkgebied, fr);
             if (werk.Count < 2) { uit.Add(s with { Nummer = uit.Count + 1, Deel = 0 }); continue; }
             var grens = Delen(s.Grenzen, fr);

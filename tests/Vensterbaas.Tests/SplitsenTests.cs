@@ -163,4 +163,84 @@ public class SplitsenTests
         Assert.Equal(3, d.Count);
         Assert.False(new Instellingen().Splitsen.MaximaliserenInDeel); // standaard uit
     }
+    private const string Id1 = @"\\?\DISPLAY#DEL40F3#5&1a2b3c&0&UID4352#{e6f07b5f-ee97-4a90-b076-33f57bf4eaa7}";
+    private static readonly Dictionary<string, string> Ids = new() { [@"\\.\DISPLAY1"] = Id1 };
+
+    [Fact]
+    public void Sleutel_IdAlsBekend_AndersApparaatnaam()
+    {
+        Assert.Equal(Id1, Splitsen.Sleutel(Fysiek[0], Ids));
+        Assert.Equal(@"\\.\DISPLAY2", Splitsen.Sleutel(Fysiek[1], Ids));          // geen id voor dit scherm
+        Assert.Equal(@"\\.\DISPLAY1", Splitsen.Sleutel(Fysiek[0], null));         // ids onleesbaar
+        Assert.Equal(@"\\.\DISPLAY1", Splitsen.Sleutel(Fysiek[0], new Dictionary<string, string> { [@"\\.\DISPLAY1"] = " " }));
+    }
+
+    [Fact]
+    public void DelenVan_OpId_EnTerugvalOpApparaatnaam()
+    {
+        var opId = new SplitsInstellingen { Schermen = { [Id1] = Splitsen.Kolommen(2) } };
+        Assert.Equal(2, Splitsen.DelenVan(opId, Fysiek[0], Ids)!.Count);
+        Assert.Null(Splitsen.DelenVan(opId, Fysiek[0], null)); // id niet te lezen: een id-sleutel valt dan niet te koppelen
+        var oud = Met(@"\\.\DISPLAY1", Splitsen.Kolommen(3));
+        Assert.Equal(3, Splitsen.DelenVan(oud, Fysiek[0], Ids)!.Count);  // nog niet gemigreerd
+        Assert.Equal(3, Splitsen.DelenVan(oud, Fysiek[0], null)!.Count); // terugval
+        // Hoofdletters in de sleutel maken niet uit.
+        var hoofd = new SplitsInstellingen { Schermen = { [Id1.ToUpperInvariant()] = Splitsen.Kolommen(2) } };
+        Assert.NotNull(Splitsen.DelenVan(hoofd, Fysiek[0], Ids));
+    }
+
+    [Fact]
+    public void Virtueel_GebruiktMonitorId()
+    {
+        var inst = new SplitsInstellingen { Schermen = { [Id1] = Splitsen.Kolommen(2) } };
+        Assert.Equal(3, Splitsen.Virtueel(Fysiek, inst, Ids).Count);
+        // Na herverbinding heet dezelfde monitor DISPLAY2: de id volgt hem, de naam niet.
+        var omgedraaid = new Dictionary<string, string> { [@"\\.\DISPLAY2"] = Id1 };
+        var v = Splitsen.Virtueel(Fysiek, inst, omgedraaid);
+        Assert.Equal(new[] { 0, 1, 2 }, v.Select(s => s.Deel));
+    }
+
+    [Fact]
+    public void Migreer_ApparaatnaamNaarId_EenmaligEnStil()
+    {
+        var inst = Met(@"\\.\DISPLAY1", Splitsen.Kolommen(3));
+        inst.Schermen[@"\\.\DISPLAY9"] = Splitsen.Kolommen(2); // onbekend scherm: blijft staan
+        Assert.True(Splitsen.Migreer(inst, Ids));
+        Assert.Equal(new[] { @"\\.\DISPLAY9", Id1 }, inst.Schermen.Keys.OrderBy(k => k.Length));
+        Assert.Equal(3, inst.Schermen[Id1].Count);
+        Assert.False(Splitsen.Migreer(inst, Ids)); // tweede keer: niets te doen
+        Assert.False(Splitsen.Migreer(Met(@"\\.\DISPLAY1", Splitsen.Kolommen(2)), new Dictionary<string, string>())); // ids onleesbaar
+    }
+
+    [Fact]
+    public void Migreer_BestaandeIdWint()
+    {
+        var inst = new SplitsInstellingen { Schermen = { [Id1] = Splitsen.Raster(2, 2), [@"\\.\DISPLAY1"] = Splitsen.Kolommen(3) } };
+        Assert.True(Splitsen.Migreer(inst, Ids));
+        Assert.Single(inst.Schermen);
+        Assert.Equal(4, inst.Schermen[Id1].Count);
+    }
+
+    [Fact]
+    public void Migreer_JsonMetAlleenApparaatnaam()
+    {
+        var json = """{ "Splitsen": { "Schermen": { "\\\\.\\DISPLAY1": [ { "Links": 0, "Boven": 0, "Breedte": 0.5, "Hoogte": 1 }, { "Links": 0.5, "Boven": 0, "Breedte": 0.5, "Hoogte": 1 } ] } } }""";
+        var inst = JsonSerializer.Deserialize<Instellingen>(json, Instellingen.Json)!;
+        Assert.True(Splitsen.Migreer(inst.Splitsen, Ids));
+        var terug = JsonSerializer.Deserialize<Instellingen>(JsonSerializer.Serialize(inst, Instellingen.Json), Instellingen.Json)!;
+        Assert.Equal(new[] { Id1 }, terug.Splitsen.Schermen.Keys);
+        Assert.Equal(2, Splitsen.Virtueel(Fysiek, terug.Splitsen, Ids).Count(s => s.Deel > 0));
+    }
+
+    [Fact]
+    public void Zet_BewaartOpIdEnRuimtOudeNaamOp()
+    {
+        var inst = Met(@"\\.\DISPLAY1", Splitsen.Kolommen(3));
+        Splitsen.Zet(inst, Fysiek[0], Ids, Splitsen.Kolommen(2));
+        Assert.Equal(new[] { Id1 }, inst.Schermen.Keys);
+        Splitsen.Zet(inst, Fysiek[0], Ids, null);
+        Assert.Empty(inst.Schermen);
+        Splitsen.Zet(inst, Fysiek[1], null, Splitsen.Kolommen(2)); // zonder ids: op apparaatnaam
+        Assert.Equal(new[] { @"\\.\DISPLAY2" }, inst.Schermen.Keys);
+    }
 }

@@ -26,6 +26,20 @@ internal static partial class Program
         Pomp(2500);
     }
 
+    /// <summary>--lees-splitsids: alleen lezen, op het huidige bureaublad: apparaatnaam en monitor-id per scherm.</summary>
+    private static int LeesSplitsIds()
+    {
+        // Log niet in de echte gegevensmap laten schrijven.
+        Environment.SetEnvironmentVariable("VENSTERBAAS_MAP", Path.Combine(Path.GetTempPath(), "VensterbaasLeesIds"));
+        try { Console.WriteLine($"QueryDisplayConfig: {Vensterbaas.Kern.Interop.Ccd.Lees(Vensterbaas.Kern.Interop.Ccd.QDC_ONLY_ACTIVE_PATHS).Paden.Length} actieve paden"); }
+        catch (Exception ex) { Console.WriteLine("QueryDisplayConfig: " + ex.Message); }
+        var ids = Splitsen.LeesMonitorIds();
+        foreach (var s in Scherm.Alle())
+            Console.WriteLine($"{s.Nummer}\t{s.Apparaat}\t{Splitsen.Sleutel(s, ids)}");
+        Console.WriteLine($"{ids.Count} ids gelezen");
+        return ids.Count > 0 ? 0 : 1;
+    }
+
     private static void ProefSplitsen()
     {
         var fysiek = Scherm.Alle();
@@ -34,8 +48,17 @@ internal static partial class Program
         var delen = Splitsen.Delen(scherm.Werkgebied, Splitsen.Kolommen(2));
         Rechthoek links = delen[0], rechts = delen[1];
 
-        // Deel 1: functies met virtuele schermen.
-        Splitsen.Actief = new SplitsInstellingen { Schermen = { [scherm.Apparaat] = Splitsen.Kolommen(2) } };
+        // Monitor-id van dit scherm (alleen lezen); onleesbaar = terugval op apparaatnaam.
+        var ids = Splitsen.LeesMonitorIds();
+        string sleutel = Splitsen.Sleutel(scherm, ids);
+        // Op het onzichtbare bureaublad weigert QueryDisplayConfig (fout 5): dan moet de sleutel netjes de apparaatnaam zijn.
+        bool sleutelOk = ids.Count > 0 ? sleutel != scherm.Apparaat : sleutel == scherm.Apparaat;
+        Uitslagen.Add(("splitsen: sleutel = monitor-id of terugval", sleutelOk,
+            $"{scherm.Apparaat} -> {sleutel}{(ids.Count == 0 ? " (ids onleesbaar, terugval)" : "")}"));
+
+        // Deel 1: functies met virtuele schermen, gesleuteld op de monitor-id.
+        Splitsen.Ids = ids;
+        Splitsen.Actief = new SplitsInstellingen { Schermen = { [sleutel] = Splitsen.Kolommen(2) } };
         var virt = Scherm.AlleVirtueel();
         Uitslagen.Add(("splitsen: 2 virtuele schermen", virt.Count == 2 && virt[0].Werkgebied == links && virt[1].Werkgebied == rechts,
             string.Join(" | ", virt.Select(s => $"{s.Nummer}:{s.Werkgebied}"))));
@@ -63,12 +86,15 @@ internal static partial class Program
         Functies.Zoek("links-helft")!.Uitvoeren(v); Pomp(200);
         Check("splitsen: uit -> linkerhelft van hele scherm", Geometrie.Indeel(scherm.Werkgebied, Indeling.LinkerHelft, default), v.Rechthoek);
 
-        // Deel 2: de app zelf met de splitsing, maximaliseren-in-deel en scheidingslijnen aan.
+        // Deel 2: de app zelf, met oude JSON (sleutel = apparaatnaam), maximaliseren-in-deel en scheidingslijnen aan.
         SplitsHerstart(i => i.Splitsen = new SplitsInstellingen
         {
             Schermen = { [scherm.Apparaat] = Splitsen.Kolommen(2) }, MaximaliserenInDeel = true, Scheidingslijnen = true,
         });
         Uitslagen.Add(("splitsen: app meldt virtuele schermen", WachtOp(() => LogTekst().Contains("Splitsen: 2 virtuele schermen"), 3000), ""));
+        var bewaard = Instellingen.Laad(Path.Combine(Map, "instellingen.json")).Splitsen.Schermen.Keys.ToList();
+        Uitslagen.Add(("splitsen: JSON-sleutel na start = id (of terugval)", bewaard.Count == 1 && bewaard[0] == sleutel,
+            string.Join(" | ", bewaard)));
 
         // Echt maximaliseren wordt onderschept: het venster komt in zijn deel (rechts), niet maximaal.
         var start = new Rechthoek(rechts.Links + 50, rechts.Boven + 80, 500, 350);

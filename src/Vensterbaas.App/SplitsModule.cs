@@ -14,15 +14,17 @@ internal sealed class SplitsModule : IDisposable
     private const int CHILDID_SELF = 0;
 
     private readonly Func<SplitsInstellingen> _instellingen;
+    private readonly Action _bewaar;
     private readonly SynchronizationContext _ui;
     private readonly List<LijnOverlay> _lijnen = new();
     private readonly Dictionary<IntPtr, Rechthoek> _laatsteNormaal = new();
     private readonly Dictionary<IntPtr, Rechthoek> _voorDeel = new();
     private WinEventHook? _hook;
 
-    public SplitsModule(Func<SplitsInstellingen> instellingen)
+    public SplitsModule(Func<SplitsInstellingen> instellingen, Action bewaar)
     {
         _instellingen = instellingen;
+        _bewaar = bewaar;
         _ui = SynchronizationContext.Current ?? new WindowsFormsSynchronizationContext();
         SystemEvents.DisplaySettingsChanged += OpSchermWijziging;
         Herlaad();
@@ -32,6 +34,13 @@ internal sealed class SplitsModule : IDisposable
     {
         var inst = _instellingen();
         bool iets = inst.Schermen.Values.Any(d => d is { Count: > 1 });
+        // Monitor-ids alleen lezen (CCD); oude sleutels met een apparaatnaam stil omzetten naar de id.
+        Splitsen.Ids = iets ? Splitsen.LeesMonitorIds() : new Dictionary<string, string>();
+        if (iets && Splitsen.Migreer(inst, Splitsen.Ids))
+        {
+            Log.Schrijf("Splitsen: sleutels omgezet naar monitor-id");
+            _bewaar();
+        }
         Splitsen.Actief = iets ? inst : null;
 
         bool hookNodig = iets && inst.MaximaliserenInDeel;
@@ -102,14 +111,15 @@ internal sealed class SplitsModule : IDisposable
         var pos = Cursor.Position;
         var schermen = Scherm.Alle();
         var scherm = schermen.FirstOrDefault(s => s.Grenzen.Bevat(pos.X, pos.Y)) ?? schermen[0];
-        inst.Schermen.TryGetValue(scherm.Apparaat, out var huidig);
+        var ids = Splitsen.LeesMonitorIds();
+        var huidig = Splitsen.DelenVan(inst, scherm, ids);
         var item = new ToolStripMenuItem($"Scherm splitsen (scherm {scherm.Nummer})");
         void Keuze(string tekst, List<SplitsDeel>? delen)
         {
             bool aan = delen is null ? huidig is not { Count: > 1 } : Gelijk(huidig, delen);
             item.DropDownItems.Add(new ToolStripMenuItem(tekst, null, (_, _) =>
             {
-                if (delen is null) inst.Schermen.Remove(scherm.Apparaat); else inst.Schermen[scherm.Apparaat] = delen;
+                Splitsen.Zet(inst, scherm, ids, delen);
                 bewaar(); herlaad();
             }) { Checked = aan });
         }
@@ -117,6 +127,15 @@ internal sealed class SplitsModule : IDisposable
         Keuze("2 kolommen", Splitsen.Kolommen(2));
         Keuze("3 kolommen", Splitsen.Kolommen(3));
         Keuze("2x2", Splitsen.Raster(2, 2));
+        item.DropDownItems.Add(new ToolStripSeparator());
+        item.DropDownItems.Add(new ToolStripMenuItem("Maximaliseren binnen deel", null, (_, _) =>
+        {
+            inst.MaximaliserenInDeel = !inst.MaximaliserenInDeel; bewaar(); herlaad();
+        }) { Checked = inst.MaximaliserenInDeel });
+        item.DropDownItems.Add(new ToolStripMenuItem("Scheidingslijnen tonen", null, (_, _) =>
+        {
+            inst.Scheidingslijnen = !inst.Scheidingslijnen; bewaar(); herlaad();
+        }) { Checked = inst.Scheidingslijnen });
         return item;
     }
 
