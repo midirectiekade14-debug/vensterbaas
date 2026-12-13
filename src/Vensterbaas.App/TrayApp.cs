@@ -15,6 +15,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly SnapModule _snap;
     private readonly WallpaperModule _wallpaper;
     private readonly TriggerModule _triggers;
+    private readonly MuisModule _muis;
     private Instellingen _inst;
 
     public TrayApp()
@@ -23,6 +24,7 @@ internal sealed class TrayApp : ApplicationContext
         _snap = new SnapModule(() => _inst.Snappen);
         _wallpaper = new WallpaperModule(() => _inst.Wallpaper);
         _triggers = new TriggerModule(() => _inst.Triggers, () => _voorgrond.Doel());
+        _muis = new MuisModule(() => _inst.Muis);
         _sneltoetsen.Ingedrukt += VoerUit;
 
         _icoon = new NotifyIcon
@@ -110,12 +112,18 @@ internal sealed class TrayApp : ApplicationContext
             _inst.Snappen.Aan = !_inst.Snappen.Aan; Bewaar();
         }) { Checked = _inst.Snappen.Aan });
 
+        bool muisAan = _inst.Muis.Wrap || _inst.Muis.AntiHaken;
+        menu.Items.Add(new ToolStripMenuItem("Muisbeheer", null, (_, _) =>
+        {
+            _inst.Muis.Wrap = _inst.Muis.AntiHaken = !muisAan; Bewaar(); _muis.Herlaad();
+        }) { Checked = muisAan });
+
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Starten met Windows", null, (_, _) => ZetAutostart(!Autostart)) { Checked = Autostart });
         menu.Items.Add("Instellingen openen (JSON)", null, (_, _) => Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Instellingen.Bestand}\"")));
         menu.Items.Add("Instellingen herladen", null, (_, _) =>
         {
-            _inst = LaadVeilig(); RegistreerSneltoetsen(melden: true); _wallpaper.Herlaad(); _triggers.Herlaad();
+            _inst = LaadVeilig(); RegistreerSneltoetsen(melden: true); _wallpaper.Herlaad(); _triggers.Herlaad(); _muis.Herlaad();
         });
         menu.Items.Add("Logboek openen", null, (_, _) => { if (File.Exists(Log.Bestand)) Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Log.Bestand}\"")); });
         menu.Items.Add(new ToolStripSeparator());
@@ -203,6 +211,7 @@ internal sealed class TrayApp : ApplicationContext
             _snap.Dispose();
             _wallpaper.Dispose();
             _triggers.Dispose();
+            _muis.Dispose();
         }
         base.Dispose(disposing);
     }
