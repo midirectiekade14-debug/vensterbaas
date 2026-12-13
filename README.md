@@ -37,6 +37,14 @@ Na wijzigen: traymenu, *Instellingen herladen*.
 Traymenu *Bureaubladiconen*: *Indeling opslaan…* legt naam en positie van elk bureaubladicoon vast, plus de schermindeling, in `<gegevensmap>\iconen\<naam>.json`. *Laden: <naam>* zet ze terug: koppelen op naam, nieuwe en verdwenen iconen worden overgeslagen en geteld. Is de schermindeling veranderd, dan gaat elk icoon naar dezelfde relatieve plek op het scherm met hetzelfde volgnummer. Staat *automatisch schikken* of *uitlijnen op raster* aan, dan meldt Vensterbaas dat, want Windows kan de iconen dan verschuiven.
 Alleen-lezen controle van het echte bureaublad: `Proefbank.exe --lees-bureaublad`.
 
+## Monitorprofielen (fase 2)
+Traymenu, *Monitorprofielen*: huidige schermindeling opslaan (per scherm resolutie, verversing, positie, hoofdscherm, rotatie, aan/uit) als JSON in `<gegevensmap>\monitorprofielen`. Laden koppelt op monitor-id (devicepath), niet op volgorde; een scherm dat niet is aangesloten wordt overgeslagen en gemeld. Windows toetst het profiel eerst (`SDC_VALIDATE`); na toepassen 15 s *Houden* of *Terugzetten* (vanzelf terugzetten). Pas na *Houden* gaat de stand in de Windows-database.
+
+Proef zonder iets te veranderen (alleen uitlezen en `SDC_VALIDATE`), te draaien in een consolesessie (in een RDP-sessie weigert Windows elke meegegeven indeling met 87):
+```powershell
+tools\Proefbank\bin\Release\net8.0-windows\Proefbank.exe --monitorproef [uitslag.txt]
+```
+
 ## Bouwen en testen
 ```powershell
 dotnet build -c Release
