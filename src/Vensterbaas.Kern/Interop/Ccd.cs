@@ -198,15 +198,15 @@ public static class Ccd
         for (int poging = 0; poging < 5; poging++)
         {
             int fout = GetDisplayConfigBufferSizes(flags, out uint nPaden, out uint nModes);
-            if (fout != ERROR_SUCCESS) throw new InvalidOperationException($"GetDisplayConfigBufferSizes gaf {fout}");
+            if (fout != ERROR_SUCCESS) throw new MeldingFout("fout.apiGaf", "GetDisplayConfigBufferSizes", fout);
             var paden = new DISPLAYCONFIG_PATH_INFO[nPaden];
             var modes = new DISPLAYCONFIG_MODE_INFO[nModes];
             fout = QueryDisplayConfig(flags, ref nPaden, paden, ref nModes, modes, IntPtr.Zero);
             if (fout == ERROR_INSUFFICIENT_BUFFER) continue;
-            if (fout != ERROR_SUCCESS) throw new InvalidOperationException($"QueryDisplayConfig gaf {fout}");
+            if (fout != ERROR_SUCCESS) throw new MeldingFout("fout.apiGaf", "QueryDisplayConfig", fout);
             return new CcdIndeling(paden[..(int)nPaden], modes[..(int)nModes]);
         }
-        throw new InvalidOperationException("QueryDisplayConfig bleef ERROR_INSUFFICIENT_BUFFER geven");
+        throw new MeldingFout("fout.apiBuffer", "QueryDisplayConfig");
     }
 
     /// <summary>Vriendelijke naam en devicepath (monitor-id) van een target; null als het opvragen mislukt.</summary>

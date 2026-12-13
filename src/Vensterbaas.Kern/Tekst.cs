@@ -46,11 +46,23 @@ public static class Tekst
     /// <summary>Tekst bij een sleutel, of de terugval als de huidige taal hem niet kent (bijv. namen van eigen scripts).</summary>
     public static string TOf(string sleutel, string terugval) => Zoek(Taal, sleutel) ?? terugval;
 
+    /// <summary>Tekst in een bepaalde taal, los van de huidige (bijv. "nl" voor het logboek, of de taal van de telefoon).</summary>
+    public static string TIn(string taal, string sleutel) => Zoek(taal, sleutel) ?? Zoek(Standaard, sleutel) ?? sleutel;
+
+    public static string TIn(string taal, string sleutel, params object?[] waarden) =>
+        string.Format(CultureInfo.CurrentCulture, TIn(taal, sleutel), waarden);
+
     /// <summary>Zichtbare naam van een functie: vertaald op id ("naar-scherm-N" met nummer), anders de eigen naam (scripts).</summary>
-    public static string FunctieNaam(string id, string naam) =>
-        id.StartsWith("naar-scherm-", StringComparison.Ordinal) && int.TryParse(id["naar-scherm-".Length..], out int n)
-            ? T("functie.naar-scherm", n)
-            : TOf("functie." + id, naam);
+    public static string FunctieNaam(string id, string naam, string? taal = null)
+    {
+        taal ??= Taal;
+        return id.StartsWith("naar-scherm-", StringComparison.Ordinal) && int.TryParse(id["naar-scherm-".Length..], out int n)
+            ? TIn(taal, "functie.naar-scherm", n)
+            : Zoek(taal, "functie." + id) ?? naam;
+    }
+
+    /// <summary>Zichtbare naam van een functiegroep (de groep zelf is een vaste Nederlandse sleutel).</summary>
+    public static string GroepNaam(string groep, string? taal = null) => Zoek(taal ?? Taal, "groep." + groep) ?? groep;
 
     /// <summary>Menu-item met de vertaalde tekst; Name = de sleutel, zodat Beleid taalonafhankelijk kan grijs maken.</summary>
     public static ToolStripMenuItem Item(string sleutel, EventHandler? klik = null) => new(T(sleutel), null, klik) { Name = sleutel };
@@ -94,4 +106,25 @@ public static class Tekst
             m => Zoek(taal, m.Groups[1].Value) ?? Zoek(Standaard, m.Groups[1].Value) ?? m.Value);
 
     private static string? Zoek(string taal, string sleutel) => Bron(taal).TryGetValue(sleutel, out var t) ? t : null;
+}
+
+/// <summary>
+/// Fout met een vertaalbare melding: Message is Nederlands (logboek), Weergave volgt de gekozen taal (ballon of dialoog).
+/// Is een InvalidOperationException, zodat bestaande catch-blokken en tests hetzelfde blijven werken.
+/// </summary>
+public sealed class MeldingFout : InvalidOperationException
+{
+    public string Sleutel { get; }
+    public object?[] Waarden { get; }
+
+    public MeldingFout(string sleutel, params object?[] waarden) : base(Tekst.TIn(Tekst.Standaard, sleutel, waarden))
+    {
+        Sleutel = sleutel;
+        Waarden = waarden;
+    }
+
+    public string Weergave => Tekst.T(Sleutel, Waarden);
+
+    /// <summary>De melding van een willekeurige fout zoals de gebruiker hem moet zien.</summary>
+    public static string Van(Exception ex) => ex is MeldingFout m ? m.Weergave : ex.Message;
 }

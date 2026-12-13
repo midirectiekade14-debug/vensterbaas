@@ -94,6 +94,9 @@ internal static partial class Program
         Uitslagen.Add(("op afstand: GET /api/status 200 met velden", s2 == 200 && veldenOk, detail));
 
         var (s3, functies) = Http(c, "GET", "/api/functies", token);
+        var (s3en, functiesEn) = Http(c, "GET", "/api/functies?taal=en", token);
+        Uitslagen.Add(("op afstand: /api/functies?taal=en geeft Engelse namen", s3en == 200 && functiesEn.Contains("\"Left half\"") && functiesEn.Contains("\"links-helft\"")
+            && functies.Contains("\"Linkerhelft\""), $"status {s3en}"));
         Uitslagen.Add(("op afstand: GET /api/functies", s3 == 200 && functies.Contains("\"links-helft\"") && functies.Contains("script:proef-plaats"),
             $"status {s3}, {functies.Length} tekens, met links-helft en script"));
 

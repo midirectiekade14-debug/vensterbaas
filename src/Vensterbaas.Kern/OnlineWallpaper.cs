@@ -42,9 +42,9 @@ public sealed record Bronvermelding(string Bron, string Id, string Titel, string
         string.Join(Environment.NewLine, new[]
         {
             Titel,
-            Maker.Length > 0 ? "Maker: " + Maker : "",
-            Licentie.Length > 0 ? "Licentie: " + Licentie : "",
-            "Bron: " + Bron,
+            Maker.Length > 0 ? Kern.Tekst.T("bron.maker", Maker) : "",
+            Licentie.Length > 0 ? Kern.Tekst.T("bron.licentie", Licentie) : "",
+            Kern.Tekst.T("bron.bron", Bron),
             Link,
         }.Where(r => r.Length > 0));
 }

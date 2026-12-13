@@ -52,11 +52,11 @@ public sealed class IconenLijst
 
     public IconenLijst(IntPtr listview)
     {
-        if (!IsWindow(listview)) throw new ArgumentException("Geen geldig venster.", nameof(listview));
+        if (!IsWindow(listview)) throw new MeldingFout("fout.geenVenster");
         var buf = new char[64];
         var klasse = new string(buf, 0, GetClassName(listview, buf, buf.Length));
         // WinForms superclasst de besturing als "WindowsForms10.SysListView32.app...": zelfde listview eronder.
-        if (klasse != "SysListView32" && !klasse.Contains(".SysListView32.")) throw new ArgumentException($"Geen SysListView32 maar '{klasse}'.", nameof(listview));
+        if (klasse != "SysListView32" && !klasse.Contains(".SysListView32.")) throw new MeldingFout("fout.geenListview", klasse);
         Handle = listview;
         GetWindowThreadProcessId(listview, out uint pid);
         ProcesId = pid;
@@ -108,7 +108,7 @@ public sealed class IconenLijst
                 int lengte = (int)Stuur(LVM_GETITEMTEXTW, (IntPtr)i, buf);
                 var tekst = Lees(proces, buf + TekstOffset, Math.Clamp(lengte, 0, MaxTekens - 1) * 2);
                 if (Stuur(LVM_GETITEMPOSITION, (IntPtr)i, buf + PuntOffset) == IntPtr.Zero)
-                    throw new InvalidOperationException($"LVM_GETITEMPOSITION mislukt voor item {i}.");
+                    throw new MeldingFout("fout.iconPositie", i);
                 var p = Lees(proces, buf + PuntOffset, 8);
                 uit.Add(new IconPositie(System.Text.Encoding.Unicode.GetString(tekst),
                     new Punt(BitConverter.ToInt32(p, 0) + o.X, BitConverter.ToInt32(p, 4) + o.Y)));
@@ -144,7 +144,7 @@ public sealed class IconenLijst
     private IntPtr Stuur(int msg, IntPtr w, IntPtr l)
     {
         if (SendMessageTimeout(Handle, msg, w, l, SMTO_ABORTIFHUNG, Wachttijd, out var r) == IntPtr.Zero)
-            throw new TimeoutException($"Listview reageert niet op bericht 0x{msg:X}.");
+            throw new MeldingFout("fout.listviewReageertNiet", $"0x{msg:X}");
         return r;
     }
 
@@ -158,7 +158,7 @@ public sealed class IconenLijst
             // LVITEMW heeft pointers: het doelproces moet even breed zijn als wij.
             bool doel64 = Environment.Is64BitOperatingSystem && IsWow64Process(proces, out bool wow) && !wow;
             if (doel64 != Environment.Is64BitProcess)
-                throw new NotSupportedException("Listview zit in een proces met andere bitbreedte; niet ondersteund.");
+                throw new MeldingFout("fout.bitbreedte");
             IntPtr buf = VirtualAllocEx(proces, IntPtr.Zero, (UIntPtr)BufferGrootte, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
             if (buf == IntPtr.Zero) throw new Win32Exception(Marshal.GetLastWin32Error(), "VirtualAllocEx mislukt");
             try { return werk(proces, buf); }

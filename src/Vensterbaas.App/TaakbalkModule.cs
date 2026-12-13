@@ -199,7 +199,7 @@ internal sealed class TaakbalkModule : IDisposable
         {
             var f = Functies.Zoek(id);
             if (f is null) continue;
-            var item = new ToolStripMenuItem(Tekst.FunctieNaam(f.Id, f.Naam), null, (_, _) =>
+            var item = new ToolStripMenuItem(f.Weergave, null, (_, _) =>
             {
                 try { f.Uitvoeren(v); } catch (Exception ex) { Log.Schrijf($"Taakbalk {id}: {ex.Message}"); }
                 Plan();
