@@ -63,6 +63,7 @@ public sealed class Instellingen
     public MuisInstellingen Muis { get; set; } = new();
     public DimInstellingen Dimmen { get; set; } = new();
     public TitelbalkInstellingen Titelbalk { get; set; } = new();
+    public SchermbeveiligingInstellingen Schermbeveiliging { get; set; } = new();
 
     /// <summary>Gegevensmap; VENSTERBAAS_MAP wijst een andere map aan (proefbank, draagbare installatie).</summary>
     public static string Map =>

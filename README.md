@@ -45,6 +45,15 @@ Proef zonder iets te veranderen (alleen uitlezen en `SDC_VALIDATE`), te draaien 
 tools\Proefbank\bin\Release\net8.0-windows\Proefbank.exe --monitorproef [uitslag.txt]
 ```
 
+## Schermbeveiliging (fase 3)
+Eigen screensaver over meerdere schermen; Windows' eigen screensaverinstelling blijft onaangeroerd. Standaard uit. Traymenu *Schermbeveiliging*: *Nu starten*, aan/uit na N minuten zonder invoer, *Gespreid over alle schermen* (één bron over de omhullende van alle schermen) of *Per scherm een eigen bron*. Bronnen: `zwart`, `diashow:<map>`, of een Windows-screensaver (`Mystify.scr`, kale naam = System32), die in preview-modus (`/p <hwnd>`) in een randloos topmost venster per scherm draait.
+Stopt bij een toets, muisknop of muisbeweging boven `StopDrempel` (fysieke pixels); de .scr-processen worden dan beëindigd (alleen de eigen, ook via een job als Vensterbaas onverwacht stopt). Start niet bij een volledig-scherm-app of presentatiemodus, of als een proces uit `Uitsluiten` draait. Ook als functie `schermbeveiliging-starten` (sneltoets, trigger).
+```json
+"Schermbeveiliging": { "Aan": true, "Minuten": 10, "Modus": "PerScherm", "Bron": "zwart",
+  "Schermen": [ { "Scherm": 1, "Bron": "Mystify.scr" }, { "Scherm": 2, "Bron": "diashow:D:\\Foto's" } ],
+  "Uitsluiten": [ "vlc.exe" ], "StopDrempel": 10, "DiashowSeconden": 10 }
+```
+
 ## Bouwen en testen
 ```powershell
 dotnet build -c Release

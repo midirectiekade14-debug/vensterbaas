@@ -19,6 +19,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly DimModule _dimmen;
     private readonly ScriptModule _scripts;
     private readonly TitelbalkModule _titelbalk;
+    private readonly SchermbeveiligingModule _schermbeveiliging;
     private Instellingen _inst;
 
     public TrayApp()
@@ -31,6 +32,7 @@ internal sealed class TrayApp : ApplicationContext
         _dimmen = new DimModule(() => _inst.Dimmen);
         _scripts = new ScriptModule((titel, tekst) => _icoon?.ShowBalloonTip(5000, titel, tekst, ToolTipIcon.Warning));
         _titelbalk = new TitelbalkModule(() => _inst.Titelbalk);
+        _schermbeveiliging = new SchermbeveiligingModule(() => _inst.Schermbeveiliging);
         _sneltoetsen.Ingedrukt += VoerUit;
 
         _icoon = new NotifyIcon
@@ -66,7 +68,7 @@ internal sealed class TrayApp : ApplicationContext
     private void VoerUit(string functieId)
     {
         var doel = _voorgrond.Doel();
-        if (_scripts.VoerUit(functieId, doel)) return;
+        if (_scripts.VoerUit(functieId, doel) || _schermbeveiliging.VoerUit(functieId)) return;
         var f = Functies.Zoek(functieId);
         if (f is null || doel is null) return;
         try { f.Uitvoeren(doel); }
@@ -138,6 +140,7 @@ internal sealed class TrayApp : ApplicationContext
         {
             _inst.Titelbalk.Aan = !_inst.Titelbalk.Aan; Bewaar(); _titelbalk.Herlaad();
         }) { Checked = _inst.Titelbalk.Aan });
+        menu.Items.Add(_schermbeveiliging.Menu(Bewaar));
 
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Starten met Windows", null, (_, _) => ZetAutostart(!Autostart)) { Checked = Autostart });
@@ -236,6 +239,7 @@ internal sealed class TrayApp : ApplicationContext
             _dimmen.Dispose();
             _scripts.Dispose();
             _titelbalk.Dispose();
+            _schermbeveiliging.Dispose();
         }
         base.Dispose(disposing);
     }
