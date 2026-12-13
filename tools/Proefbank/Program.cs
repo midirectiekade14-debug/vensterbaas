@@ -41,13 +41,15 @@ internal static partial class Program
     private static int Main(string[] args)
     {
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2); // zelfde pixels als Vensterbaas
+        if (args.Length == 2 && args[0] == "--lijst") return ToonLijst(args[1]);
+        if (args.Length == 1 && args[0] == "--lees-bureaublad") return LeesBureaublad();
         if (args.Length == 3 && args[0] == "--binnen")
         {
             Map = args[1]; Exe = args[2];
-            try { Proeven(); ProevenDimmen(); }
+            try { Proeven(); ProevenDimmen(); ProevenIconen(); }
             catch (Exception ex) { Uitslagen.Add(("onverwachte fout", false, ex.ToString().Replace('\n', ' '))); }
             File.WriteAllLines(Path.Combine(args[1], "uitslag.txt"),
-                Uitslagen.Select(u => $"{(u.ok ? 1 : 0)}\t{u.naam}\t{u.detail.Replace('\t', ' ')}"));
+                Uitslagen.Select(u => $"{(u.ok ? 1 : 0)}\t{u.naam}\t{u.detail.Replace('\t', ' ').Replace('\r', ' ').Replace('\n', ' ')}"));
             return 0;
         }
         if (args.Length < 1 || !File.Exists(args[0])) { Console.Error.WriteLine("Gebruik: Proefbank <Vensterbaas.exe>"); return 2; }

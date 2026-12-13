@@ -97,6 +97,7 @@ internal sealed class TrayApp : ApplicationContext
         foreach (var naam in namen)
             profielen.DropDownItems.Add("Laad: " + naam, null, (_, _) => ProfielLaden(naam));
         menu.Items.Add(profielen);
+        menu.Items.Add(IconenModule.Menu(_icoon));
 
         var wallpaper = new ToolStripMenuItem("Achtergrond");
         wallpaper.DropDownItems.Add(new ToolStripMenuItem("Diashow aan", null, (_, _) =>
