@@ -113,7 +113,7 @@ internal sealed class TweaksModule : IDisposable
             });
             if (p is null) return false;
             p.WaitForExit(60_000);
-            if (!p.HasExited || p.ExitCode != 0) throw new InvalidOperationException($"hulpproces gaf {(p.HasExited ? p.ExitCode : "geen antwoord")}");
+            if (!p.HasExited || p.ExitCode != 0) throw new InvalidOperationException(p.HasExited ? Tekst.T("tweaks.hulpprocesCode", p.ExitCode) : Tekst.T("tweaks.hulpprocesStil"));
             return true;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) // ERROR_CANCELLED: gebruiker weigerde UAC

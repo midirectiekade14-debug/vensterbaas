@@ -79,8 +79,19 @@ internal sealed class TrayApp : ApplicationContext
         var problemen = _sneltoetsen.Registreer(_inst.Sneltoetsen);
         foreach (var p in problemen) Log.Schrijf("Sneltoets " + p);
         if (problemen.Count > 0 && melden)
-            _icoon.ShowBalloonTip(5000, "Vensterbaas", Tekst.T("melding.sneltoetsenNietActief", problemen.Count) + "\n" + string.Join("\n", problemen.Take(5)), ToolTipIcon.Warning);
+            _icoon.ShowBalloonTip(5000, "Vensterbaas", Tekst.T("melding.sneltoetsenNietActief", problemen.Count) + "\n" + string.Join("\n", problemen.Take(5).Select(SneltoetsProbleem)), ToolTipIcon.Warning);
     }
+
+    /// <summary>Hooks meldt problemen in het Nederlands (voor het logboek); de ballon toont ze in de gekozen taal.</summary>
+    private static string SneltoetsProbleem(string p) => p.Split(": ", 2) is [var soort, var rest]
+        ? soort switch
+        {
+            "onleesbaar" => Tekst.T("sneltoets.onleesbaar", rest),
+            "onbekende functie" => Tekst.T("sneltoets.onbekend", rest),
+            "al in gebruik" => Tekst.T("sneltoets.inGebruik", rest),
+            _ => p,
+        }
+        : p;
 
     private void VoerUit(string functieId) => VoerUit(functieId, _voorgrond.Doel());
 

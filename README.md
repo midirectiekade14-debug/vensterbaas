@@ -93,6 +93,10 @@ Beveiliging: token van 32 willekeurige bytes (base64url) in `<gegevensmap>\opafs
 `GET /api/status`, `GET /api/functies`, `POST /api/functie/{id}` (op het voorgrondvenster, zelfde route als sneltoetsen), `POST /api/profiel/{naam}`, `POST /api/wallpaper/volgende`, `POST /api/monitor/dim[?aan=1|0]` (zonder parameter: wisselen). `GET /` is de telefoonpagina (ingebakken, geen CDN).
 De QR-code maakt Vensterbaas zelf (Kern/QrCode.cs, bytemodus, niveau M). Beeldcontrole zonder iets te tonen: `Vensterbaas.exe --koppel-qr-beeld <pad.png>`.
 
+## Talen (fase 4)
+
+De gebruikersinterface is Nederlands (standaard) of Engels. Instelling `Taal` in instellingen.json: `"auto"` (Windows-UI-taal; een andere taal dan nl/en wordt Nederlands), `"nl"` of `"en"`; of kies in het traymenu **Taal / Language**, dat bouwt het menu meteen opnieuw op. Teksten staan per sleutel in `src/Vensterbaas.Kern/Talen/nl.json` en `en.json` (ingebakken in de dll, dus ook in de single-file exe) en worden opgehaald met `Tekst.T("sleutel")`; menu-items krijgen de sleutel als `Name`, zodat het beheerdersbeleid in elke taal hetzelfde grijs maakt. De telefoonpagina van Bediening op afstand volgt `?taal=nl|en`, anders de Accept-Language van de telefoon. Logregels en functie-id's blijven Nederlands. Proef: Proefbank-stap `taal:` (`Vensterbaas.exe --taalproef <bestand>` alleen op het onzichtbare bureaublad).
+
 ## Bouwen en testen
 ```powershell
 dotnet build -c Release

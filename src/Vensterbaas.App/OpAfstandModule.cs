@@ -109,11 +109,11 @@ internal sealed class OpAfstandModule : IDisposable
         try
         {
             var (methode, doel, headers, rest) = await LeesKop(stroom, tk);
-            if (methode is null) { await Antwoord(stroom, 400, "text/plain", "Ongeldige aanvraag", tk); return; }
+            if (methode is null) { await Antwoord(stroom, 400, "text/plain", Tekst.T("afstand.ongeldig"), tk); return; }
             pad = doel!;
             if (headers.TryGetValue("Content-Length", out var cl) && int.TryParse(cl, out int lengte) && lengte > 0)
             {
-                if (lengte > 4096) { await Antwoord(stroom, 413, "text/plain", "Te groot", tk); return; }
+                if (lengte > 4096) { await Antwoord(stroom, 413, "text/plain", Tekst.T("afstand.teGroot"), tk); return; }
                 var buf = new byte[lengte - Math.Min(lengte, rest)];
                 for (int gelezen = 0; gelezen < buf.Length;)
                 {
@@ -179,7 +179,7 @@ internal sealed class OpAfstandModule : IDisposable
                 await Antwoord(s, 429, "text/plain; charset=utf-8", Tekst.T("afstand.teVeel"), tk, "Retry-After: 300\r\n");
                 return;
             case not 0:
-                await Antwoord(s, b.Status, "text/plain; charset=utf-8", b.Status switch { 404 => "Onbekende actie", 405 => "Methode niet toegestaan", 403 => "Geweigerd", _ => "Fout" }, tk);
+                await Antwoord(s, b.Status, "text/plain; charset=utf-8", b.Status switch { 404 => Tekst.T("afstand.onbekend"), 405 => Tekst.T("afstand.methode"), 403 => Tekst.T("afstand.geweigerd"), _ => Tekst.T("pagina.fout") }, tk);
                 return;
         }
 
