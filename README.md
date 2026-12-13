@@ -9,6 +9,12 @@ Eigen Windows-tool voor vensters en meerdere schermen. Featureplan en fasering: 
 - Vensterprofielen opslaan en terugzetten.
 - Achtergrond per scherm met diashow uit een map.
 
+## Online achtergrondbronnen (fase 4)
+Traymenu *Achtergrond*, *Online bron voor scherm N…*, of als `Bron` in `instellingen.json`: `bing` (beeld van de dag), `wikimedia` (Picture of the Day, alleen afbeeldingen), `unsplash:<zoekterm>` of `pexels:<zoekterm>`.
+Unsplash en Pexels vragen een API-sleutel uit `VENSTERBAAS_UNSPLASH_KEY` / `VENSTERBAAS_PEXELS_KEY`, of uit `sleutels.json` in de gegevensmap (`{ "unsplash": "…", "pexels": "…" }`). Zonder sleutel wordt de bron overgeslagen, met een melding in log en tray.
+Bestanden komen in `<gegevensmap>\online\<bron>\` met een `.json` met bronvermelding ernaast; traymenu *Over deze achtergrond* toont die per scherm. `Wallpaper.OnlineMaximum` (standaard 30) per bron, de oudste gaan eruit; hoogstens één ophaalpoging per `Wallpaper.OnlineVerversMinuten` (standaard 180). Zonder netwerk blijft de cache in gebruik.
+Proef zonder iets als achtergrond te zetten: `Proefbank.exe --online-wallpaper [uitslag.txt]`.
+
 ## Triggers (fase 2)
 Lijst `Triggers` in `instellingen.json`. Gebeurtenissen: `VensterGemaakt` (eenmalig per nieuw appvenster), `VensterFocus`, `Ontgrendeld`, `Idle` en `WeerActief` (met `Minuten`), `Gestart`.
 Voorwaarden (allemaal optioneel): `Proces`, `Titel`, `Klasse` met `Hoe` = `Bevat` | `IsGelijk` | `Regex` (hoofdletters tellen niet), en `Scherm` (1, 2, ... van links naar rechts). Bij gebeurtenissen zonder eigen venster gelden ze voor het actieve venster.
