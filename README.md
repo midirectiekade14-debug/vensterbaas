@@ -9,6 +9,30 @@ Eigen Windows-tool voor vensters en meerdere schermen. Featureplan en fasering: 
 - Vensterprofielen opslaan en terugzetten.
 - Achtergrond per scherm met diashow uit een map.
 
+## Triggers (fase 2)
+Lijst `Triggers` in `instellingen.json`. Gebeurtenissen: `VensterGemaakt` (eenmalig per nieuw appvenster), `VensterFocus`, `Ontgrendeld`, `Idle` en `WeerActief` (met `Minuten`), `Gestart`.
+Voorwaarden (allemaal optioneel): `Proces`, `Titel`, `Klasse` met `Hoe` = `Bevat` | `IsGelijk` | `Regex` (hoofdletters tellen niet), en `Scherm` (1, 2, ... van links naar rechts). Bij gebeurtenissen zonder eigen venster gelden ze voor het actieve venster.
+Acties, in volgorde: `functie` (id uit het traymenu, op het venster) of `programma` (met optioneel `Argumenten`). Nieuwe soorten, zoals straks `script`, haken in via `TriggerActies.Registreer`.
+```json
+"Triggers": [
+  {
+    "Naam": "Kladblok rechts",
+    "Gebeurtenis": "VensterGemaakt",
+    "Proces": { "Tekst": "notepad.exe", "Hoe": "IsGelijk" },
+    "Titel": { "Tekst": "Kladblok", "Hoe": "Bevat" },
+    "Scherm": 2,
+    "Acties": [ { "Soort": "functie", "Functie": "rechts-helft" } ]
+  },
+  {
+    "Naam": "Na pauze mail openen",
+    "Gebeurtenis": "WeerActief",
+    "Minuten": 15,
+    "Acties": [ { "Soort": "programma", "Programma": "%ProgramFiles%\\Mozilla Thunderbird\\thunderbird.exe" } ]
+  }
+]
+```
+Na wijzigen: traymenu, *Instellingen herladen*.
+
 ## Bouwen en testen
 ```powershell
 dotnet build -c Release

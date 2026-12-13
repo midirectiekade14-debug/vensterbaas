@@ -14,6 +14,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly VoorgrondVolger _voorgrond = new();
     private readonly SnapModule _snap;
     private readonly WallpaperModule _wallpaper;
+    private readonly TriggerModule _triggers;
     private Instellingen _inst;
 
     public TrayApp()
@@ -21,6 +22,7 @@ internal sealed class TrayApp : ApplicationContext
         _inst = LaadVeilig();
         _snap = new SnapModule(() => _inst.Snappen);
         _wallpaper = new WallpaperModule(() => _inst.Wallpaper);
+        _triggers = new TriggerModule(() => _inst.Triggers, () => _voorgrond.Doel());
         _sneltoetsen.Ingedrukt += VoerUit;
 
         _icoon = new NotifyIcon
@@ -113,7 +115,7 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add("Instellingen openen (JSON)", null, (_, _) => Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Instellingen.Bestand}\"")));
         menu.Items.Add("Instellingen herladen", null, (_, _) =>
         {
-            _inst = LaadVeilig(); RegistreerSneltoetsen(melden: true); _wallpaper.Herlaad();
+            _inst = LaadVeilig(); RegistreerSneltoetsen(melden: true); _wallpaper.Herlaad(); _triggers.Herlaad();
         });
         menu.Items.Add("Logboek openen", null, (_, _) => { if (File.Exists(Log.Bestand)) Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Log.Bestand}\"")); });
         menu.Items.Add(new ToolStripSeparator());
@@ -200,6 +202,7 @@ internal sealed class TrayApp : ApplicationContext
             _voorgrond.Dispose();
             _snap.Dispose();
             _wallpaper.Dispose();
+            _triggers.Dispose();
         }
         base.Dispose(disposing);
     }

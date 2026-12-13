@@ -58,6 +58,12 @@ internal static class Program
         Directory.CreateDirectory(map);
         Environment.SetEnvironmentVariable("VENSTERBAAS_MAP", map);
         var inst = new Instellingen { Snappen = new SnapInstellingen { Aan = true, Drempel = 20, NaarVensters = true } };
+        inst.Triggers.Add(new Trigger
+        {
+            Naam = "proef venster gemaakt", Gebeurtenis = TriggerGebeurtenis.VensterGemaakt,
+            Titel = new TekstVoorwaarde { Tekst = "Proef T", Hoe = TekstVergelijking.Bevat },
+            Acties = { new TriggerActie { Soort = "functie", Functie = "rechts-helft" } },
+        });
         inst.Bewaar(Path.Combine(map, "instellingen.json"));
 
         IntPtr bureaublad = CreateDesktop(naam, IntPtr.Zero, IntPtr.Zero, 0, DESKTOP_ALL, IntPtr.Zero);
@@ -192,6 +198,42 @@ internal static class Program
         Check("profiel zet B terug", new Rechthoek(werk.Links + 900, werk.Boven + 100, 500, 400), vb.Rechthoek);
 
         a.Close(); b.Close();
+        Pomp(200);
+
+        ProefTriggers();
+    }
+
+    /// <summary>Trigger "venster gemaakt, titel bevat 'Proef T' -> rechts-helft" uit de instellingen van de proefbank.</summary>
+    private static void ProefTriggers()
+    {
+        // Een venster dat niet matcht blijft staan.
+        var n = new Form { Text = "Proef N", StartPosition = FormStartPosition.Manual, Bounds = new Rectangle(300, 300, 800, 500) };
+        n.Show();
+        var vn = new Venster(n.Handle);
+        var werk = Scherm.VanVenster(n.Handle).Werkgebied;
+        var rechts = Geometrie.Indeel(werk, Indeling.RechterHelft, default);
+        var r0 = vn.Rechthoek;
+        Pomp(1000);
+        Uitslagen.Add(("trigger: niet-matchend venster blijft", vn.Rechthoek == r0 && r0 != rechts, $"voor {r0}, na {vn.Rechthoek}"));
+
+        // Het matchende venster gaat naar de rechterhelft.
+        var t = MaakVenster("Proef T 1");
+        var vt = new Venster(t.Handle);
+        Pomp(700);
+        Check("trigger: 'Proef T' naar rechterhelft", rechts, vt.Rechthoek);
+
+        // Eenmalig per venster: na verplaatsen, verbergen en weer tonen blijft het waar het is.
+        var elders = new Rechthoek(werk.Links + 40, werk.Boven + 40, 600, 400);
+        vt.ZetRechthoek(elders); Pomp(200);
+        t.Hide(); Pomp(200); t.Show(); Pomp(700);
+        Check("trigger: eenmalig per venster", elders, vt.Rechthoek);
+
+        // Een tweede nieuw venster met dezelfde titel gaat wel weer af.
+        var t2 = MaakVenster("Proef T 2");
+        Pomp(700);
+        Check("trigger: tweede nieuw venster", rechts, new Venster(t2.Handle).Rechthoek);
+
+        n.Close(); t.Close(); t2.Close();
         Pomp(200);
     }
 }
