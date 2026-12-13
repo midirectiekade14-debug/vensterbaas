@@ -7,21 +7,21 @@ internal sealed class OnlineBronDialoog : Form
 {
     private static readonly (OnlineSoort Soort, string Naam)[] Keuzes =
     {
-        (OnlineSoort.Bing, "Bing: beeld van de dag"),
-        (OnlineSoort.Wikimedia, "Wikimedia: Picture of the Day"),
-        (OnlineSoort.Unsplash, "Unsplash: zoekterm"),
-        (OnlineSoort.Pexels, "Pexels: zoekterm"),
+        (OnlineSoort.Bing, "online.bing"),
+        (OnlineSoort.Wikimedia, "online.wikimedia"),
+        (OnlineSoort.Unsplash, "online.unsplash"),
+        (OnlineSoort.Pexels, "online.pexels"),
     };
 
     private readonly ComboBox _bron = new() { DropDownStyle = ComboBoxStyle.DropDownList, Width = 360 };
     private readonly TextBox _term = new() { Width = 360 };
     private readonly Label _uitleg = new() { AutoSize = true, MaximumSize = new Size(360, 0), Margin = new Padding(3, 9, 3, 9) };
-    private readonly Button _ok = new() { Text = "Gebruiken", DialogResult = DialogResult.OK, AutoSize = true };
+    private readonly Button _ok = new() { Text = Tekst.T("online.gebruiken"), DialogResult = DialogResult.OK, AutoSize = true };
 
     public OnlineBronDialoog(int scherm, string huidigeBron)
     {
         SuspendLayout();
-        Text = $"Online bron voor scherm {scherm}";
+        Text = Tekst.T("online.titel", scherm);
         FormBorderStyle = FormBorderStyle.FixedDialog;
         StartPosition = FormStartPosition.CenterScreen;
         MinimizeBox = MaximizeBox = false;
@@ -32,13 +32,13 @@ internal sealed class OnlineBronDialoog : Form
         AutoSizeMode = AutoSizeMode.GrowAndShrink;
 
         var knoppen = new FlowLayoutPanel { FlowDirection = FlowDirection.RightToLeft, AutoSize = true, Anchor = AnchorStyles.Right, Margin = Padding.Empty };
-        var annuleer = new Button { Text = "Annuleren", DialogResult = DialogResult.Cancel, AutoSize = true };
+        var annuleer = new Button { Text = Tekst.T("knop.annuleren"), DialogResult = DialogResult.Cancel, AutoSize = true };
         knoppen.Controls.Add(annuleer);
         knoppen.Controls.Add(_ok);
         var vlak = new TableLayoutPanel { ColumnCount = 1, AutoSize = true, Padding = new Padding(9) };
-        vlak.Controls.Add(new Label { Text = "Bron:", AutoSize = true });
+        vlak.Controls.Add(new Label { Text = Tekst.T("online.bron"), AutoSize = true });
         vlak.Controls.Add(_bron);
-        vlak.Controls.Add(new Label { Text = "Zoekterm:", AutoSize = true, Margin = new Padding(3, 9, 3, 0) });
+        vlak.Controls.Add(new Label { Text = Tekst.T("online.zoekterm"), AutoSize = true, Margin = new Padding(3, 9, 3, 0) });
         vlak.Controls.Add(_term);
         vlak.Controls.Add(_uitleg);
         vlak.Controls.Add(knoppen);
@@ -46,7 +46,7 @@ internal sealed class OnlineBronDialoog : Form
         AcceptButton = _ok;
         CancelButton = annuleer;
 
-        foreach (var k in Keuzes) _bron.Items.Add(k.Naam);
+        foreach (var k in Keuzes) _bron.Items.Add(Tekst.T(k.Naam));
         var huidig = OnlineWallpaper.Lees(huidigeBron);
         _bron.SelectedIndex = huidig is null ? 0 : Array.FindIndex(Keuzes, k => k.Soort == huidig.Soort);
         _term.Text = huidig?.Zoekterm ?? "";
@@ -67,8 +67,8 @@ internal sealed class OnlineBronDialoog : Form
         _term.Enabled = bron.VraagtSleutel;
         _ok.Enabled = !bron.VraagtSleutel || bron.Zoekterm.Length > 0;
         var variabele = bron.Soort == OnlineSoort.Unsplash ? OnlineWallpaper.UnsplashVariabele : OnlineWallpaper.PexelsVariabele;
-        _uitleg.Text = !bron.VraagtSleutel ? "Geen sleutel nodig. De beelden worden op de achtergrond opgehaald."
-            : OnlineWallpaper.Sleutel(bron.Soort, Instellingen.Map) is not null ? "API-sleutel gevonden."
-            : $"Geen API-sleutel: deze bron wordt overgeslagen. Zet de omgevingsvariabele {variabele}, of de sleutel in {OnlineWallpaper.SleutelBestand} in de gegevensmap.";
+        _uitleg.Text = !bron.VraagtSleutel ? Tekst.T("online.geenSleutelNodig")
+            : OnlineWallpaper.Sleutel(bron.Soort, Instellingen.Map) is not null ? Tekst.T("online.sleutelGevonden")
+            : Tekst.T("online.geenSleutel", variabele, OnlineWallpaper.SleutelBestand);
     }
 }

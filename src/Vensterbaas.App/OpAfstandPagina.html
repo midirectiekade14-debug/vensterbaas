@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="nl">
+<html lang="{{pagina.lang}}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -28,13 +28,13 @@
   <div id="venster">…</div>
 </header>
 <main>
-  <h2>Snel</h2>
+  <h2>{{pagina.snel}}</h2>
   <div class="raster">
-    <button id="wallpaper">Volgende achtergrond</button>
-    <button id="dim">Dimmen</button>
+    <button id="wallpaper">{{pagina.volgendeAchtergrond}}</button>
+    <button id="dim">{{pagina.dimmen}}</button>
   </div>
   <div id="profielblok" style="display:none">
-    <h2>Vensterprofielen</h2>
+    <h2>{{pagina.vensterprofielen}}</h2>
     <div class="raster" id="profielen"></div>
   </div>
   <div id="functies"></div>
@@ -56,9 +56,9 @@ function meld(tekst, fout) {
 
 async function vraag(methode, pad) {
   const r = await fetch(pad, { method: methode, headers: kop, credentials: "same-origin", cache: "no-store" });
-  if (r.status === 401) throw new Error("Niet gekoppeld: scan de koppel-QR opnieuw.");
-  if (r.status === 429) throw new Error("Te veel mislukte pogingen, even wachten.");
-  if (!r.ok) throw new Error("Fout " + r.status);
+  if (r.status === 401) throw new Error("{{pagina.nietGekoppeld}}");
+  if (r.status === 429) throw new Error("{{pagina.teVeel}}");
+  if (!r.ok) throw new Error("{{pagina.fout}} " + r.status);
   return r.json();
 }
 
@@ -76,10 +76,10 @@ function knop(tekst, actie) {
 async function ververs() {
   try {
     const s = await vraag("GET", "/api/status");
-    document.getElementById("venster").textContent = s.actiefVenster ? "Venster: " + s.actiefVenster : "Geen actief venster";
+    document.getElementById("venster").textContent = s.actiefVenster ? "{{pagina.venster}} " + s.actiefVenster : "{{pagina.geenVenster}}";
     const dim = document.getElementById("dim");
     dim.className = s.dimmen ? "aan" : "";
-    dim.textContent = s.dimmen ? "Dimmen: aan" : "Dimmen: uit";
+    dim.textContent = s.dimmen ? "{{pagina.dimmenAan}}" : "{{pagina.dimmenUit}}";
     const lijst = document.getElementById("profielen");
     if (lijst.dataset.namen !== JSON.stringify(s.profielen)) {
       lijst.dataset.namen = JSON.stringify(s.profielen);
@@ -105,10 +105,10 @@ async function laadFuncties() {
 }
 
 document.getElementById("wallpaper").addEventListener("click", async () => {
-  try { await vraag("POST", "/api/wallpaper/volgende"); meld("✓ Volgende achtergrond"); } catch (e) { meld(e.message, true); }
+  try { await vraag("POST", "/api/wallpaper/volgende"); meld("✓ {{pagina.volgendeAchtergrond}}"); } catch (e) { meld(e.message, true); }
 });
 document.getElementById("dim").addEventListener("click", async () => {
-  try { const u = await vraag("POST", "/api/monitor/dim"); meld(u.dimmen ? "Dimmen aan" : "Dimmen uit"); } catch (e) { meld(e.message, true); }
+  try { const u = await vraag("POST", "/api/monitor/dim"); meld(u.dimmen ? "{{pagina.dimmenAan}}" : "{{pagina.dimmenUit}}"); } catch (e) { meld(e.message, true); }
   ververs();
 });
 

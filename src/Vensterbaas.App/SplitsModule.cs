@@ -113,7 +113,7 @@ internal sealed class SplitsModule : IDisposable
         var scherm = schermen.FirstOrDefault(s => s.Grenzen.Bevat(pos.X, pos.Y)) ?? schermen[0];
         var ids = Splitsen.LeesMonitorIds();
         var huidig = Splitsen.DelenVan(inst, scherm, ids);
-        var item = new ToolStripMenuItem($"Scherm splitsen (scherm {scherm.Nummer})");
+        var item = Tekst.Item(MenuSleutels.Splitsen, null, scherm.Nummer);
         void Keuze(string tekst, List<SplitsDeel>? delen)
         {
             bool aan = delen is null ? huidig is not { Count: > 1 } : Gelijk(huidig, delen);
@@ -123,16 +123,16 @@ internal sealed class SplitsModule : IDisposable
                 bewaar(); herlaad();
             }) { Checked = aan });
         }
-        Keuze("Uit", null);
-        Keuze("2 kolommen", Splitsen.Kolommen(2));
-        Keuze("3 kolommen", Splitsen.Kolommen(3));
+        Keuze(Tekst.T("splitsen.uit"), null);
+        Keuze(Tekst.T("splitsen.kolommen", 2), Splitsen.Kolommen(2));
+        Keuze(Tekst.T("splitsen.kolommen", 3), Splitsen.Kolommen(3));
         Keuze("2x2", Splitsen.Raster(2, 2));
         item.DropDownItems.Add(new ToolStripSeparator());
-        item.DropDownItems.Add(new ToolStripMenuItem("Maximaliseren binnen deel", null, (_, _) =>
+        item.DropDownItems.Add(new ToolStripMenuItem(Tekst.T("splitsen.maximaliseren"), null, (_, _) =>
         {
             inst.MaximaliserenInDeel = !inst.MaximaliserenInDeel; bewaar(); herlaad();
         }) { Checked = inst.MaximaliserenInDeel });
-        item.DropDownItems.Add(new ToolStripMenuItem("Scheidingslijnen tonen", null, (_, _) =>
+        item.DropDownItems.Add(new ToolStripMenuItem(Tekst.T("splitsen.scheidingslijnen"), null, (_, _) =>
         {
             inst.Scheidingslijnen = !inst.Scheidingslijnen; bewaar(); herlaad();
         }) { Checked = inst.Scheidingslijnen });

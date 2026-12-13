@@ -36,7 +36,7 @@ internal sealed class ScriptModule : IDisposable
     private void Mislukt(ScriptUitkomst u)
     {
         if (_ui.IsDisposed) return;
-        try { _ui.BeginInvoke(() => _ballon("Vensterbaas: script mislukt", u.Melding)); }
+        try { _ui.BeginInvoke(() => _ballon(Tekst.T("script.mislukt"), u.Melding)); }
         catch (InvalidOperationException) { /* app sluit af */ }
     }
 

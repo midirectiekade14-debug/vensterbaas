@@ -25,6 +25,8 @@ internal static class Program
 
         // Alleen een afbeelding: het koppel-QR-venster onzichtbaar getekend naar een PNG (controle zonder iets te tonen).
         if (args.Length == 2 && args[0] == "--koppel-qr-beeld") { QrVenster.BewaarBeeld(args[1]); return 0; }
+        // Alleen op het onzichtbare Proefbank-bureaublad: traymenu in NL en EN wegschrijven en stoppen.
+        string? taalproef = args.Length == 2 && args[0] == "--taalproef" ? Path.GetFullPath(args[1]) : null;
         // Eén exemplaar per gegevensmap, zodat de proefbank naast een gewone Vensterbaas kan draaien.
         string sleutel = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes(Instellingen.Map.ToLowerInvariant())))[..16];
@@ -36,7 +38,7 @@ internal static class Program
 
         ApplicationConfiguration.Initialize();
         Log.Schrijf($"Start Vensterbaas {Application.ProductVersion}");
-        Application.Run(new TrayApp());
+        Application.Run(new TrayApp(taalproef));
         Log.Schrijf("Gestopt");
         return 0;
     }
@@ -47,6 +49,10 @@ internal static class Program
         var motor = new ScriptMotor(Path.Combine(Instellingen.Map, "scripts")) { Verboden = () => false };
         var uit = motor.VoerCodeUit("var x = new[] { 1, 2 }.Sum(); if (x != 3) throw new Exception(); Venster.Actief();", null, "zelftest");
         Console.WriteLine(uit.Gelukt ? "zelftest script: ok" : "zelftest script: " + uit.Melding);
-        return uit.Gelukt ? 0 : 1;
+        // De talen zitten als ingebakken resource in Vensterbaas.Kern.dll; in de single-file exe moeten ze er ook zijn.
+        int nl = Tekst.Bron("nl").Count, en = Tekst.Bron("en").Count;
+        bool talen = nl > 0 && nl == en && Tekst.VulIn("{{menu.afsluiten}}", "en") == "Exit";
+        Console.WriteLine($"zelftest talen: {(talen ? "ok" : "FOUT")} (nl {nl}, en {en})");
+        return uit.Gelukt && talen ? 0 : 1;
     }
 }

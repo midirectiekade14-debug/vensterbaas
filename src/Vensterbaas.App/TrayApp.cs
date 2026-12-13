@@ -25,11 +25,14 @@ internal sealed class TrayApp : ApplicationContext
     private readonly TweaksModule _tweaks;
     private readonly SplitsModule _splitsen;
     private readonly OpAfstandModule _opAfstand;
+    private readonly string? _taalproef;
     private Instellingen _inst;
 
-    public TrayApp()
+    public TrayApp(string? taalproef = null)
     {
+        _taalproef = taalproef;
         _inst = LaadVeilig();
+        Tekst.Zet(_inst.Taal);
         _snap = new SnapModule(() => _inst.Snappen);
         _wallpaper = new WallpaperModule(() => _inst.Wallpaper,
             tekst => _icoon?.ShowBalloonTip(5000, "Vensterbaas", tekst, ToolTipIcon.Warning));
@@ -58,6 +61,7 @@ internal sealed class TrayApp : ApplicationContext
         _icoon.ContextMenuStrip.Opening += (_, _) => BouwMenu(_icoon.ContextMenuStrip);
         BouwMenu(_icoon.ContextMenuStrip);
         RegistreerSneltoetsen(melden: false);
+        if (_taalproef is not null) StartTaalproef();
     }
 
     private static Instellingen LaadVeilig()
@@ -75,7 +79,7 @@ internal sealed class TrayApp : ApplicationContext
         var problemen = _sneltoetsen.Registreer(_inst.Sneltoetsen);
         foreach (var p in problemen) Log.Schrijf("Sneltoets " + p);
         if (problemen.Count > 0 && melden)
-            _icoon.ShowBalloonTip(5000, "Vensterbaas", $"{problemen.Count} sneltoets(en) niet actief:\n" + string.Join("\n", problemen.Take(5)), ToolTipIcon.Warning);
+            _icoon.ShowBalloonTip(5000, "Vensterbaas", Tekst.T("melding.sneltoetsenNietActief", problemen.Count) + "\n" + string.Join("\n", problemen.Take(5)), ToolTipIcon.Warning);
     }
 
     private void VoerUit(string functieId) => VoerUit(functieId, _voorgrond.Doel());
@@ -96,15 +100,15 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add(new ToolStripLabel("Vensterbaas") { Font = new Font(menu.Font, FontStyle.Bold) });
         menu.Items.Add(new ToolStripSeparator());
 
-        var functies = new ToolStripMenuItem("Functies (actief venster)");
+        var functies = Tekst.Item("menu.functies");
         var sneltoetsVan = _inst.Sneltoetsen.GroupBy(s => s.Functie, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First().Toetsen, StringComparer.OrdinalIgnoreCase);
         foreach (var groep in Functies.AlleMetExtra.GroupBy(f => f.Groep))
         {
-            var sub = new ToolStripMenuItem(groep.Key);
+            var sub = new ToolStripMenuItem(Tekst.TOf("groep." + groep.Key, groep.Key)) { Name = "groep." + groep.Key };
             foreach (var f in groep)
             {
-                var item = new ToolStripMenuItem(f.Naam, null, (_, _) => VoerUit(f.Id));
+                var item = new ToolStripMenuItem(Tekst.FunctieNaam(f.Id, f.Naam), null, (_, _) => VoerUit(f.Id)) { Name = "functie." + f.Id };
                 if (sneltoetsVan.TryGetValue(f.Id, out var t)) item.ShortcutKeyDisplayString = t;
                 sub.DropDownItems.Add(item);
             }
@@ -112,74 +116,133 @@ internal sealed class TrayApp : ApplicationContext
         }
         menu.Items.Add(functies);
 
-        var profielen = new ToolStripMenuItem("Vensterprofielen");
-        profielen.DropDownItems.Add("Huidige indeling opslaan…", null, (_, _) => ProfielOpslaan());
+        var profielen = Tekst.Item("menu.vensterprofielen");
+        profielen.DropDownItems.Add(Tekst.Item("profiel.opslaan", (_, _) => ProfielOpslaan()));
         var namen = Profielen.Namen();
         if (namen.Count > 0) profielen.DropDownItems.Add(new ToolStripSeparator());
         foreach (var naam in namen)
-            profielen.DropDownItems.Add("Laad: " + naam, null, (_, _) => ProfielLaden(naam));
+            profielen.DropDownItems.Add(Tekst.Item("profiel.laad", (_, _) => ProfielLaden(naam), naam.Replace("&", "&&")));
         menu.Items.Add(profielen);
         menu.Items.Add(IconenModule.Menu(_icoon));
         menu.Items.Add(SplitsModule.Menu(_inst.Splitsen, Bewaar, _splitsen.Herlaad));
         menu.Items.Add(MonitorProfielModule.Menu((tekst, soort) => _icoon.ShowBalloonTip(5000, "Vensterbaas", tekst, soort)));
 
-        var wallpaper = new ToolStripMenuItem("Achtergrond");
-        wallpaper.DropDownItems.Add(new ToolStripMenuItem("Diashow aan", null, (_, _) =>
+        var wallpaper = Tekst.Item("menu.achtergrond");
+        wallpaper.DropDownItems.Add(Tekst.Item(MenuSleutels.Diashow, (_, _) =>
         {
             _inst.Wallpaper.Aan = !_inst.Wallpaper.Aan; Bewaar(); _wallpaper.Herlaad();
-        }) { Checked = _inst.Wallpaper.Aan });
-        wallpaper.DropDownItems.Add("Volgende afbeelding", null, (_, _) => _wallpaper.Volgende());
+        }).Vink(_inst.Wallpaper.Aan));
+        wallpaper.DropDownItems.Add(Tekst.Item("achtergrond.volgende", (_, _) => _wallpaper.Volgende()));
         var schermen = Scherm.Alle();
         foreach (var s in schermen)
-            wallpaper.DropDownItems.Add($"Kies map voor scherm {s.Nummer} ({s.Grenzen.Breedte}x{s.Grenzen.Hoogte})…", null, (_, _) => KiesWallpaperMap(s.Nummer));
+            wallpaper.DropDownItems.Add(Tekst.Item(MenuSleutels.KiesMap, (_, _) => KiesWallpaperMap(s.Nummer), s.Nummer, s.Grenzen.Breedte, s.Grenzen.Hoogte));
         foreach (var s in schermen)
-            wallpaper.DropDownItems.Add($"Online bron voor scherm {s.Nummer}…", null, (_, _) => KiesOnlineBron(s.Nummer));
+            wallpaper.DropDownItems.Add(Tekst.Item(MenuSleutels.OnlineBron, (_, _) => KiesOnlineBron(s.Nummer), s.Nummer));
         menu.Items.Add(wallpaper);
         menu.Items.Add(OverAchtergrondMenu());
 
-        menu.Items.Add(new ToolStripMenuItem("Window snapping", null, (_, _) =>
+        menu.Items.Add(Tekst.Item(MenuSleutels.Snappen, (_, _) =>
         {
             _inst.Snappen.Aan = !_inst.Snappen.Aan; Bewaar();
-        }) { Checked = _inst.Snappen.Aan });
+        }).Vink(_inst.Snappen.Aan));
 
         bool muisAan = _inst.Muis.Wrap || _inst.Muis.AntiHaken;
-        menu.Items.Add(new ToolStripMenuItem("Muisbeheer", null, (_, _) =>
+        menu.Items.Add(Tekst.Item(MenuSleutels.Muisbeheer, (_, _) =>
         {
             _inst.Muis.Wrap = _inst.Muis.AntiHaken = !muisAan; Bewaar(); _muis.Herlaad();
-        }) { Checked = muisAan });
-        var dimmen = new ToolStripMenuItem("Schermen dimmen");
-        foreach (var (stand, tekst) in new[] { (DimStand.Uit, "Uit"), (DimStand.InactieveSchermen, "Inactieve schermen"), (DimStand.AllesBehalveActief, "Alles behalve actief venster") })
-            dimmen.DropDownItems.Add(new ToolStripMenuItem(tekst, null, (_, _) =>
+        }).Vink(muisAan));
+        var dimmen = Tekst.Item(MenuSleutels.Dimmen);
+        foreach (var (stand, sleutel) in new[] { (DimStand.Uit, "dimmen.uit"), (DimStand.InactieveSchermen, "dimmen.inactieveSchermen"), (DimStand.AllesBehalveActief, "dimmen.allesBehalveActief") })
+            dimmen.DropDownItems.Add(Tekst.Item(sleutel, (_, _) =>
             {
                 _inst.Dimmen.Stand = stand; Bewaar(); _dimmen.Herlaad();
-            }) { Checked = _inst.Dimmen.Stand == stand });
+            }).Vink(_inst.Dimmen.Stand == stand));
         menu.Items.Add(dimmen);
 
-        menu.Items.Add(new ToolStripMenuItem("Titelbalkknoppen", null, (_, _) =>
+        menu.Items.Add(Tekst.Item(MenuSleutels.Titelbalk, (_, _) =>
         {
             _inst.Titelbalk.Aan = !_inst.Titelbalk.Aan; Bewaar(); _titelbalk.Herlaad();
-        }) { Checked = _inst.Titelbalk.Aan });
+        }).Vink(_inst.Titelbalk.Aan));
         menu.Items.Add(AltTabMenu.Maak(_inst.AltTab, Bewaar, _altTab.Herlaad));
-        menu.Items.Add(new ToolStripMenuItem("Taakbalk per scherm", null, (_, _) =>
+        menu.Items.Add(Tekst.Item(MenuSleutels.Taakbalk, (_, _) =>
         {
             _inst.Taakbalk.Aan = !_inst.Taakbalk.Aan; Bewaar(); _taakbalk.Herlaad();
-        }) { Checked = _inst.Taakbalk.Aan });
+        }).Vink(_inst.Taakbalk.Aan));
         menu.Items.Add(_schermbeveiliging.Menu(Bewaar));
         menu.Items.Add(_tweaks.TweaksMenu());
         menu.Items.Add(_tweaks.VergrendelMenu());
         menu.Items.Add(_opAfstand.Menu());
 
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(new ToolStripMenuItem("Starten met Windows", null, (_, _) => ZetAutostart(!Autostart)) { Checked = Autostart });
-        menu.Items.Add("Instellingen openen (JSON)", null, (_, _) => Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Instellingen.Bestand}\"")));
-        menu.Items.Add("Instellingen herladen", null, (_, _) =>
-        {
-            _inst = LaadVeilig(); RegistreerSneltoetsen(melden: true); _wallpaper.Herlaad(); _triggers.Herlaad(); _muis.Herlaad(); _dimmen.Herlaad(); _titelbalk.Herlaad(); _altTab.Herlaad(); _taakbalk.Herlaad(); _splitsen.Herlaad(); _opAfstand.Herlaad();
-        });
-        menu.Items.Add("Logboek openen", null, (_, _) => { if (File.Exists(Log.Bestand)) Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Log.Bestand}\"")); });
+        menu.Items.Add(TaalMenu());
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Afsluiten", null, (_, _) => ExitThread());
+        menu.Items.Add(Tekst.Item("menu.autostart", (_, _) => ZetAutostart(!Autostart)).Vink(Autostart));
+        menu.Items.Add(Tekst.Item(MenuSleutels.InstellingenOpenen, (_, _) => Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Instellingen.Bestand}\""))));
+        menu.Items.Add(Tekst.Item("menu.instellingenHerladen", (_, _) =>
+        {
+            _inst = LaadVeilig(); Tekst.Zet(_inst.Taal); RegistreerSneltoetsen(melden: true); _wallpaper.Herlaad(); _triggers.Herlaad(); _muis.Herlaad(); _dimmen.Herlaad(); _titelbalk.Herlaad(); _altTab.Herlaad(); _taakbalk.Herlaad(); _splitsen.Herlaad(); _opAfstand.Herlaad();
+        }));
+        menu.Items.Add(Tekst.Item("menu.logboek", (_, _) => { if (File.Exists(Log.Bestand)) Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Log.Bestand}\"")); }));
+        menu.Items.Add(new ToolStripSeparator());
+        menu.Items.Add(Tekst.Item("menu.afsluiten", (_, _) => ExitThread()));
         BeleidMenu.Pas(menu.Items, _inst.Beleid);
+    }
+
+    /// <summary>"Taal / Language": wisselen bewaart de instelling en bouwt het traymenu meteen opnieuw op.</summary>
+    private ToolStripMenuItem TaalMenu()
+    {
+        var menu = Tekst.Item("menu.taal");
+        foreach (var (waarde, sleutel) in new[] { ("auto", "taal.auto"), ("nl", "taal.nl"), ("en", "taal.en") })
+            menu.DropDownItems.Add(Tekst.Item(sleutel, (_, _) => ZetTaal(waarde))
+                .Vink(string.Equals(_inst.Taal, waarde, StringComparison.OrdinalIgnoreCase)));
+        return menu;
+    }
+
+    private void ZetTaal(string waarde)
+    {
+        _inst.Taal = waarde;
+        Bewaar();
+        Tekst.Zet(waarde);
+        Log.Schrijf($"Taal: {waarde} ({Tekst.Taal})");
+        BouwMenu(_icoon.ContextMenuStrip!);
+    }
+
+    /// <summary>
+    /// Alleen voor de Proefbank (onzichtbaar bureaublad): schrijft het traymenu weg, kiest English via het menu-item zelf,
+    /// schrijft het opnieuw weg en daarna nog eens met een vergrendeld beleid (nep-register, raakt het echte register niet).
+    /// </summary>
+    private void StartTaalproef()
+    {
+        var klok = new System.Windows.Forms.Timer { Interval = 300 };
+        klok.Tick += (_, _) =>
+        {
+            klok.Stop(); klok.Dispose();
+            var menu = _icoon.ContextMenuStrip!;
+            var regels = new List<string>();
+            void Schrijf(string kop)
+            {
+                regels.Add("## " + kop + " " + Tekst.Taal);
+                foreach (var m in menu.Items.OfType<ToolStripMenuItem>())
+                    regels.Add($"{m.Name}\t{(m.Enabled ? 1 : 0)}\t{m.Text}\t{m.ToolTipText}");
+            }
+            Schrijf("start");
+            var taal = (ToolStripMenuItem)menu.Items[TaalSleutel]!;
+            taal.DropDownItems["taal.en"]!.PerformClick();
+            Schrijf("na-english");
+            _inst = Instellingen.Laad(null, new VergrendeldBeleid());
+            BouwMenu(menu);
+            Schrijf("vergrendeld");
+            File.WriteAllLines(_taalproef!, regels);
+            ExitThread();
+        };
+        klok.Start();
+    }
+
+    private const string TaalSleutel = "menu.taal";
+
+    private sealed class VergrendeldBeleid : IBeleidRegister
+    {
+        public object? Lees(BeleidHive hive, string naam) => naam == Beleid.VergrendelenWaarde ? 1 : null;
     }
 
     private void Bewaar()
@@ -189,11 +252,11 @@ internal sealed class TrayApp : ApplicationContext
 
     private void ProfielOpslaan()
     {
-        var naam = Vraag.Tekst("Vensterprofiel opslaan", "Naam van het profiel:", $"Indeling {DateTime.Now:dd-MM HH.mm}");
+        var naam = Vraag.Tekst(Tekst.T("profiel.opslaanTitel"), Tekst.T("profiel.naamVraag"), Tekst.T("profiel.standaardNaam", DateTime.Now));
         if (string.IsNullOrWhiteSpace(naam)) return;
         var p = Profielen.Vastleggen(naam.Trim(), Venster.AlleAppVensters());
         Profielen.Bewaar(p);
-        _icoon.ShowBalloonTip(3000, "Vensterbaas", $"Profiel '{p.Naam}' opgeslagen ({p.Vensters.Count} vensters).", ToolTipIcon.Info);
+        _icoon.ShowBalloonTip(3000, "Vensterbaas", Tekst.T("profiel.opgeslagen", p.Naam, p.Vensters.Count), ToolTipIcon.Info);
     }
 
     private void ProfielLaden(string naam)
@@ -201,12 +264,12 @@ internal sealed class TrayApp : ApplicationContext
         var p = Profielen.Laad(naam);
         if (p is null) return;
         int n = Profielen.Toepassen(p);
-        _icoon.ShowBalloonTip(3000, "Vensterbaas", $"Profiel '{naam}': {n} van {p.Vensters.Count} vensters teruggezet.", ToolTipIcon.Info);
+        _icoon.ShowBalloonTip(3000, "Vensterbaas", Tekst.T("profiel.teruggezet", naam, n, p.Vensters.Count), ToolTipIcon.Info);
     }
 
     private void KiesWallpaperMap(int scherm)
     {
-        using var dlg = new FolderBrowserDialog { Description = $"Map met achtergronden voor scherm {scherm}" };
+        using var dlg = new FolderBrowserDialog { Description = Tekst.T("achtergrond.mapDialoog", scherm) };
         if (dlg.ShowDialog() != DialogResult.OK) return;
         ZetWallpaperBron(scherm, dlg.SelectedPath);
     }
@@ -229,25 +292,25 @@ internal sealed class TrayApp : ApplicationContext
 
     private ToolStripMenuItem OverAchtergrondMenu()
     {
-        var menu = new ToolStripMenuItem("Over deze achtergrond");
+        var menu = Tekst.Item("menu.overAchtergrond");
         foreach (var (scherm, bestand, v) in _wallpaper.Huidige())
         {
             var kort = v is null ? Path.GetFileName(bestand) : v.Titel.Length > 0 ? v.Titel : v.Maker;
             if (kort.Length > 60) kort = kort[..59] + "…";
-            menu.DropDownItems.Add($"Scherm {scherm}: {kort.Replace("&", "&&")}", null, (_, _) => ToonAchtergrond(scherm, bestand, v));
+            menu.DropDownItems.Add(Tekst.Item("achtergrond.overScherm", (_, _) => ToonAchtergrond(scherm, bestand, v), scherm, kort.Replace("&", "&&")));
         }
         if (menu.DropDownItems.Count == 0)
-            menu.DropDownItems.Add(new ToolStripMenuItem("Nog geen achtergrond gezet door Vensterbaas") { Enabled = false });
+            menu.DropDownItems.Add(Tekst.Item("achtergrond.nogGeen").Uit());
         return menu;
     }
 
     private static void ToonAchtergrond(int scherm, string bestand, Bronvermelding? v)
     {
-        var titel = $"Achtergrond van scherm {scherm}";
-        var tekst = (v?.Tekst ?? "Eigen bestand") + Environment.NewLine + Environment.NewLine + bestand;
+        var titel = Tekst.T("achtergrond.overTitel", scherm);
+        var tekst = (v?.Tekst ?? Tekst.T("achtergrond.eigenBestand")) + Environment.NewLine + Environment.NewLine + bestand;
         if (v is null || !v.Link.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
             MessageBox.Show(tekst, titel);
-        else if (MessageBox.Show(tekst + Environment.NewLine + Environment.NewLine + "Pagina openen in de browser?", titel,
+        else if (MessageBox.Show(tekst + Environment.NewLine + Environment.NewLine + Tekst.T("achtergrond.paginaOpenen"), titel,
                      MessageBoxButtons.YesNo, MessageBoxIcon.None, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
             Process.Start(new ProcessStartInfo(v.Link) { UseShellExecute = true });
     }
@@ -314,6 +377,12 @@ internal sealed class TrayApp : ApplicationContext
     }
 }
 
+internal static class MenuHulp
+{
+    public static ToolStripMenuItem Vink(this ToolStripMenuItem item, bool aan) { item.Checked = aan; return item; }
+    public static ToolStripMenuItem Uit(this ToolStripMenuItem item) { item.Enabled = false; return item; }
+}
+
 internal static class Vraag
 {
     public static string? Tekst(string titel, string vraag, string standaard)
@@ -325,8 +394,8 @@ internal static class Vraag
         };
         var label = new Label { Text = vraag, Left = 12, Top = 12, AutoSize = true };
         var invoer = new TextBox { Text = standaard, Left = 12, Top = 36, Width = 356 };
-        var ok = new Button { Text = "Opslaan", DialogResult = DialogResult.OK, Left = 212, Top = 72, Width = 75 };
-        var annuleer = new Button { Text = "Annuleren", DialogResult = DialogResult.Cancel, Left = 293, Top = 72, Width = 75 };
+        var ok = new Button { Text = Vensterbaas.Kern.Tekst.T("knop.opslaan"), DialogResult = DialogResult.OK, Left = 212, Top = 72, Width = 75 };
+        var annuleer = new Button { Text = Vensterbaas.Kern.Tekst.T("knop.annuleren"), DialogResult = DialogResult.Cancel, Left = 293, Top = 72, Width = 75 };
         f.Controls.AddRange(new Control[] { label, invoer, ok, annuleer });
         f.AcceptButton = ok;
         f.CancelButton = annuleer;

@@ -316,20 +316,20 @@ internal static class AltTabMenu
 {
     public static ToolStripMenuItem Maak(AltTabInstellingen inst, Action bewaar, Action herlaad)
     {
-        var menu = new ToolStripMenuItem("Alt+Tab-wisselaar") { Checked = inst.Aan };
-        menu.DropDownItems.Add(new ToolStripMenuItem("Aan", null, (_, _) => { inst.Aan = !inst.Aan; bewaar(); herlaad(); }) { Checked = inst.Aan });
+        var menu = Tekst.Item(MenuSleutels.AltTab).Vink(inst.Aan);
+        menu.DropDownItems.Add(Tekst.Item("alttab.aan", (_, _) => { inst.Aan = !inst.Aan; bewaar(); herlaad(); }).Vink(inst.Aan));
         menu.DropDownItems.Add(new ToolStripSeparator());
         foreach (var (stand, tekst) in new[]
         {
-            (AltTabStand.DitScherm, "Alleen vensters van dit scherm"),
-            (AltTabStand.AlleVensters, "Alle vensters"),
-            (AltTabStand.AlleSchermenEigen, "Op elk scherm: eigen vensters"),
-            (AltTabStand.AlleSchermenAlles, "Op elk scherm: alle vensters"),
+            (AltTabStand.DitScherm, "alttab.ditScherm"),
+            (AltTabStand.AlleVensters, "alttab.alleVensters"),
+            (AltTabStand.AlleSchermenEigen, "alttab.elkSchermEigen"),
+            (AltTabStand.AlleSchermenAlles, "alttab.elkSchermAlles"),
         })
-            menu.DropDownItems.Add(new ToolStripMenuItem(tekst, null, (_, _) => { inst.Stand = stand; bewaar(); herlaad(); }) { Checked = inst.Stand == stand });
+            menu.DropDownItems.Add(Tekst.Item(tekst, (_, _) => { inst.Stand = stand; bewaar(); herlaad(); }).Vink(inst.Stand == stand));
         menu.DropDownItems.Add(new ToolStripSeparator());
-        foreach (var (bron, tekst) in new[] { (AltTabSchermBron.ActiefVenster, "Dit scherm = scherm van actief venster"), (AltTabSchermBron.Muis, "Dit scherm = scherm van de muis") })
-            menu.DropDownItems.Add(new ToolStripMenuItem(tekst, null, (_, _) => { inst.SchermVan = bron; bewaar(); }) { Checked = inst.SchermVan == bron });
+        foreach (var (bron, tekst) in new[] { (AltTabSchermBron.ActiefVenster, "alttab.schermVanVenster"), (AltTabSchermBron.Muis, "alttab.schermVanMuis") })
+            menu.DropDownItems.Add(Tekst.Item(tekst, (_, _) => { inst.SchermVan = bron; bewaar(); }).Vink(inst.SchermVan == bron));
         return menu;
     }
 }

@@ -62,6 +62,8 @@ public sealed class DimInstellingen
 
 public sealed class Instellingen
 {
+    /// <summary>Taal van de gebruikersinterface: "auto" (Windows-UI-taal), "nl" of "en".</summary>
+    public string Taal { get; set; } = "auto";
     public List<SneltoetsKoppeling> Sneltoetsen { get; set; } = new();
     public SnapInstellingen Snappen { get; set; } = new();
     public WallpaperInstellingen Wallpaper { get; set; } = new();

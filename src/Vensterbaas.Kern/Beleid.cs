@@ -39,7 +39,7 @@ public sealed class Beleid
     public const string ScriptsVerbiedenWaarde = "ScriptsVerbieden";
     public const string WallpaperMapWaarde = "WallpaperMap";
     public const string VergrendelenWaarde = "InstellingenVergrendelen";
-    public const string Tooltip = "Vastgelegd door beheerder";
+    public static string Tooltip => Tekst.T("beleid.tooltip");
 
     public static string WaardeNaam(BeleidFunctie f) => "Uit" + f;
 
@@ -116,26 +116,44 @@ public sealed class Beleid
     }
 
     /// <summary>
-    /// Ligt dit traymenu-item (op zijn tekst) vast? Vergrendelen raakt alles wat instellingen.json wijzigt;
-    /// een uitgeschakelde functie of vaste wallpapermap alleen de eigen items.
+    /// Ligt dit traymenu-item (op zijn tekstsleutel = ToolStripItem.Name) vast? Taalonafhankelijk.
+    /// Vergrendelen raakt alles wat instellingen.json wijzigt; een uitgeschakelde functie of vaste wallpapermap alleen de eigen items.
     /// </summary>
-    public bool Vast(string menuTekst)
+    public bool Vast(string sleutel) => sleutel switch
     {
-        if (menuTekst.StartsWith("Kies map voor scherm", StringComparison.Ordinal) || menuTekst.StartsWith("Online bron voor scherm", StringComparison.Ordinal) || menuTekst == "Diashow aan")
-            return Vergrendeld || WallpaperMap is not null;
-        return menuTekst switch
-        {
-            "Window snapping" => Vergrendeld || Uit(BeleidFunctie.Snappen),
-            "Muisbeheer" => Vergrendeld || Uit(BeleidFunctie.Muisbeheer),
-            "Schermen dimmen" => Vergrendeld || Uit(BeleidFunctie.Dimmen),
-            "Alt+Tab-wisselaar" => Vergrendeld || Uit(BeleidFunctie.AltTab),
-            "Taakbalk per scherm" => Vergrendeld || Uit(BeleidFunctie.Taakbalk),
-            "Schermbeveiliging" => Uit(BeleidFunctie.Schermbeveiliging),
-            "Windows-tweaks" => Vergrendeld || Uit(BeleidFunctie.Tweaks),
-            "Vergrendelscherm" or "Scherm splitsen" or "Bediening op afstand" => Vergrendeld,
-            "Scripts" => ScriptsGeblokkeerd,
-            "Titelbalkknoppen" or "Instellingen openen (JSON)" => Vergrendeld,
-            _ => false,
-        };
-    }
+        MenuSleutels.KiesMap or MenuSleutels.OnlineBron or MenuSleutels.Diashow => Vergrendeld || WallpaperMap is not null,
+        MenuSleutels.Snappen => Vergrendeld || Uit(BeleidFunctie.Snappen),
+        MenuSleutels.Muisbeheer => Vergrendeld || Uit(BeleidFunctie.Muisbeheer),
+        MenuSleutels.Dimmen => Vergrendeld || Uit(BeleidFunctie.Dimmen),
+        MenuSleutels.AltTab => Vergrendeld || Uit(BeleidFunctie.AltTab),
+        MenuSleutels.Taakbalk => Vergrendeld || Uit(BeleidFunctie.Taakbalk),
+        MenuSleutels.Schermbeveiliging => Uit(BeleidFunctie.Schermbeveiliging),
+        MenuSleutels.Tweaks => Vergrendeld || Uit(BeleidFunctie.Tweaks),
+        MenuSleutels.Vergrendelscherm or MenuSleutels.Splitsen or MenuSleutels.OpAfstand => Vergrendeld,
+        MenuSleutels.Scripts => ScriptsGeblokkeerd,
+        MenuSleutels.Titelbalk or MenuSleutels.InstellingenOpenen => Vergrendeld,
+        _ => false,
+    };
+}
+
+/// <summary>Vaste tekstsleutels van traymenu-items waar Beleid naar kijkt (ToolStripItem.Name = sleutel).</summary>
+public static class MenuSleutels
+{
+    public const string Snappen = "menu.snappen";
+    public const string Muisbeheer = "menu.muisbeheer";
+    public const string Dimmen = "menu.dimmen";
+    public const string Titelbalk = "menu.titelbalk";
+    public const string AltTab = "menu.alttab";
+    public const string Taakbalk = "menu.taakbalk";
+    public const string Schermbeveiliging = "menu.schermbeveiliging";
+    public const string SchermbeveiligingNu = "schermbeveiliging.nuStarten";
+    public const string Tweaks = "menu.tweaks";
+    public const string Vergrendelscherm = "menu.vergrendelscherm";
+    public const string Splitsen = "menu.splitsen";
+    public const string OpAfstand = "menu.opafstand";
+    public const string Scripts = "groep.Scripts";
+    public const string Diashow = "achtergrond.diashow";
+    public const string KiesMap = "achtergrond.kiesMap";
+    public const string OnlineBron = "achtergrond.onlineBron";
+    public const string InstellingenOpenen = "menu.instellingenOpenen";
 }

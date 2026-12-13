@@ -36,35 +36,38 @@ internal sealed class TweaksModule : IDisposable
 
     public ToolStripMenuItem TweaksMenu()
     {
-        var menu = new ToolStripMenuItem("Windows-tweaks");
+        var menu = Tekst.Item(MenuSleutels.Tweaks);
         foreach (var t in Tweaks.RegisterTweaks)
         {
             bool? aan = null;
             try { aan = t.Lees(_register); } catch (Exception ex) { Log.Schrijf($"Tweak {t.Id} lezen: {ex.Message}"); }
-            var item = new ToolStripMenuItem(t.Naam + (t.VraagtBeheerder ? "  (beheerdersrechten)" : ""), null, (_, _) => ZetRegisterTweak(t, aan != true))
+            var item = new ToolStripMenuItem(TNaam(t) + (t.VraagtBeheerder ? "  " + Tekst.T("tweaks.beheerderKort") : ""), null, (_, _) => ZetRegisterTweak(t, aan != true))
             {
                 Checked = aan == true,
-                ToolTipText = t.Uitleg + "\nRaakt:\n" + string.Join("\n", t.Raakt),
+                ToolTipText = TUitleg(t) + "\n" + Tekst.T("tweaks.raakt") + "\n" + string.Join("\n", t.Raakt),
             };
             if (t.VraagtBeheerder) item.Image = SystemIcons.Shield.ToBitmap();
             menu.DropDownItems.Add(item);
         }
-        menu.DropDownItems.Add(new ToolStripMenuItem($"{Tweaks.WinX.Naam} ({_inst.WinXSneltoets})", null, (_, _) => ZetWinX(!_inst.WinXOpMuis))
+        menu.DropDownItems.Add(new ToolStripMenuItem($"{TNaam(Tweaks.WinX)} ({_inst.WinXSneltoets})", null, (_, _) => ZetWinX(!_inst.WinXOpMuis))
         {
             Checked = _inst.WinXOpMuis,
-            ToolTipText = Tweaks.WinX.Uitleg + "\nGeen register; sneltoets aan te passen in tweaks.json.",
+            ToolTipText = TUitleg(Tweaks.WinX) + "\n" + Tekst.T("tweaks.winxUitleg"),
         });
         menu.DropDownItems.Add(new ToolStripSeparator());
-        menu.DropDownItems.Add("Welke registerwaarden?", null, (_, _) => MessageBox.Show(Overzicht(), "Vensterbaas: Windows-tweaks", MessageBoxButtons.OK, MessageBoxIcon.Information));
-        menu.DropDownItems.Add("Verkenner herstarten…", null, (_, _) => VerkennerHerstarten());
-        menu.DropDownItems.Add("Alles terugzetten…", null, (_, _) => AllesTerugzetten());
+        menu.DropDownItems.Add(Tekst.Item("tweaks.welke", (_, _) => MessageBox.Show(Overzicht(), Tekst.T("tweaks.titel"), MessageBoxButtons.OK, MessageBoxIcon.Information)));
+        menu.DropDownItems.Add(Tekst.Item("tweaks.verkennerHerstarten", (_, _) => VerkennerHerstarten()));
+        menu.DropDownItems.Add(Tekst.Item("tweaks.allesTerugzetten", (_, _) => AllesTerugzetten()));
         return menu;
     }
 
+    private static string TNaam(Tweak t) => Tekst.TOf("tweak." + t.Id, t.Naam);
+    private static string TUitleg(Tweak t) => Tekst.TOf("tweak." + t.Id + ".uitleg", t.Uitleg);
+
     private string Overzicht() => string.Join("\n\n", Tweaks.Alle.Select(t =>
-        t.Naam + (t.VraagtBeheerder ? " (HKLM, beheerdersrechten)" : "") + ":\n" +
-        (t.Raakt.Count == 0 ? "  geen register" : string.Join("\n", t.Raakt.Select(p => "  " + p))))) +
-        $"\n\nOude waarden worden bewaard in:\n{TerugzetPad}";
+        TNaam(t) + (t.VraagtBeheerder ? " " + Tekst.T("tweaks.beheerderLang") : "") + ":\n" +
+        (t.Raakt.Count == 0 ? "  " + Tekst.T("tweaks.geenRegister") : string.Join("\n", t.Raakt.Select(p => "  " + p))))) +
+        "\n\n" + Tekst.T("tweaks.oudeWaarden") + "\n" + TerugzetPad;
 
     private void ZetRegisterTweak(RegisterTweak t, bool aan)
     {
@@ -83,25 +86,23 @@ internal sealed class TweaksModule : IDisposable
             }
             Log.Schrijf($"Tweak {t.Id} {(aan ? "aan" : "uit")}");
             if (t.VraagtVerkennerHerstart)
-                _melding($"{t.Naam} {(aan ? "aan" : "uit")}. Werkt na Verkenner herstarten (menu Windows-tweaks) of opnieuw aanmelden.", ToolTipIcon.Info);
+                _melding(Tekst.T(aan ? "tweaks.aanHerstart" : "tweaks.uitHerstart", TNaam(t)), ToolTipIcon.Info);
             else
-                _melding($"{t.Naam} {(aan ? "aan" : "uit")}.", ToolTipIcon.Info);
+                _melding(Tekst.T(aan ? "tweaks.aan" : "tweaks.uit", TNaam(t)), ToolTipIcon.Info);
         }
         catch (Exception ex)
         {
             Log.Schrijf($"Tweak {t.Id}: {ex.Message}");
-            _melding($"{t.Naam} mislukt: {ex.Message}", ToolTipIcon.Error);
+            _melding(Tekst.T("melding.mislukt", TNaam(t), ex.Message), ToolTipIcon.Error);
         }
     }
 
     /// <summary>Start Vensterbaas.exe verhoogd voor één HKLM-tweak, na duidelijke uitleg; de gebruiker bevestigt zelf in UAC.</summary>
     private bool VerhoogdUitvoeren(RegisterTweak t, string actie)
     {
-        var vraag = $"'{t.Naam}' schrijft in HKLM en vraagt beheerdersrechten:\n\n" +
-                    string.Join("\n", t.Raakt) +
-                    $"\n\nVensterbaas start hiervoor een apart hulpproces met beheerdersrechten ({actie}). " +
-                    "Windows vraagt je dat zelf te bevestigen. De oude waarde wordt eerst bewaard.\n\nDoorgaan?";
-        if (MessageBox.Show(vraag, "Vensterbaas: beheerdersrechten nodig", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
+        var vraag = Tekst.T("tweaks.hklmVraag1", TNaam(t)) + "\n\n" +
+                    string.Join("\n", t.Raakt) + "\n\n" + Tekst.T("tweaks.hklmVraag2", actie);
+        if (MessageBox.Show(vraag, Tekst.T("tweaks.beheerderTitel"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             return false;
         try
         {
@@ -117,7 +118,7 @@ internal sealed class TweaksModule : IDisposable
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == 1223) // ERROR_CANCELLED: gebruiker weigerde UAC
         {
-            _melding("Geen beheerdersrechten gegeven; er is niets veranderd.", ToolTipIcon.Warning);
+            _melding(Tekst.T("tweaks.geenRechten"), ToolTipIcon.Warning);
             return false;
         }
     }
@@ -130,16 +131,16 @@ internal sealed class TweaksModule : IDisposable
         Tweaks.WinX.Zet(_inst, aan, terug);
         _inst.Bewaar();
         if (!_winX.Zet(_inst.WinXOpMuis, _inst.WinXSneltoets))
-            _melding($"Sneltoets {_inst.WinXSneltoets} is niet beschikbaar (al in gebruik of onleesbaar).", ToolTipIcon.Warning);
+            _melding(Tekst.T("tweaks.sneltoetsBezet", _inst.WinXSneltoets), ToolTipIcon.Warning);
     }
 
     private void AllesTerugzetten()
     {
         var terug = TerugzetBestand.Laad(TerugzetPad);
-        if (terug.Register.Count == 0 && terug.Eigen.Count == 0) { _melding("Er is niets om terug te zetten.", ToolTipIcon.Info); return; }
-        if (MessageBox.Show("Alle tweaks terugzetten naar de stand van vóór Vensterbaas?\n\n" +
-                string.Join("\n", terug.Register.Select(o => $"{o.Pad}\\{(o.Naam.Length == 0 ? "(Standaard)" : o.Naam)} → {(o.Bestond ? (object?)o.Tekst ?? o.Dword : "verwijderen")}")),
-                "Vensterbaas: alles terugzetten", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
+        if (terug.Register.Count == 0 && terug.Eigen.Count == 0) { _melding(Tekst.T("tweaks.nietsTerug"), ToolTipIcon.Info); return; }
+        if (MessageBox.Show(Tekst.T("tweaks.terugVraag") + "\n\n" +
+                string.Join("\n", terug.Register.Select(o => $"{o.Pad}\\{(o.Naam.Length == 0 ? Tekst.T("tweaks.standaardWaarde") : o.Naam)} → {(o.Bestond ? (object?)o.Tekst ?? o.Dword : Tekst.T("tweaks.verwijderen"))}")),
+                Tekst.T("tweaks.terugTitel"), MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes) return;
         try
         {
             var gedaan = terug.ZetTerug(_register, filter: o => !o.Pad.StartsWith("HKLM", StringComparison.OrdinalIgnoreCase));
@@ -148,21 +149,21 @@ internal sealed class TweaksModule : IDisposable
             terug.Bewaar(TerugzetPad);
             var hklm = terug.Register.Select(o => o.Tweak).Distinct().Select(Tweaks.ZoekRegister).OfType<RegisterTweak>().ToList();
             foreach (var t in hklm) VerhoogdUitvoeren(t, "terug");
-            _melding($"Teruggezet: {gedaan.Count} registerwaarde(n){(hklm.Count > 0 ? " plus HKLM via hulpproces" : "")}." +
-                     (gedaan.Any(o => Tweaks.ZoekRegister(o.Tweak)?.VraagtVerkennerHerstart == true) ? " Verkenner herstarten maakt het zichtbaar." : ""), ToolTipIcon.Info);
+            _melding(Tekst.T(hklm.Count > 0 ? "tweaks.teruggezetHklm" : "tweaks.teruggezet", gedaan.Count) +
+                     (gedaan.Any(o => Tweaks.ZoekRegister(o.Tweak)?.VraagtVerkennerHerstart == true) ? " " + Tekst.T("tweaks.herstartZichtbaar") : ""), ToolTipIcon.Info);
         }
         catch (Exception ex)
         {
             Log.Schrijf("Terugzetten: " + ex.Message);
-            _melding("Terugzetten mislukt: " + ex.Message, ToolTipIcon.Error);
+            _melding(Tekst.T("tweaks.terugMislukt", ex.Message), ToolTipIcon.Error);
         }
     }
 
     /// <summary>Alleen op verzoek: sluit Verkenner in deze sessie en start hem opnieuw.</summary>
     private void VerkennerHerstarten()
     {
-        if (MessageBox.Show("Verkenner wordt afgesloten en opnieuw gestart. De taakbalk verdwijnt even en open Verkenner-vensters gaan dicht.\n\nDoorgaan?",
-                "Vensterbaas: Verkenner herstarten", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
+        if (MessageBox.Show(Tekst.T("tweaks.verkennerVraag"),
+                Tekst.T("tweaks.verkennerTitel"), MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
         Task.Run(() =>
         {
             try
@@ -183,27 +184,27 @@ internal sealed class TweaksModule : IDisposable
 
     public ToolStripMenuItem VergrendelMenu()
     {
-        var menu = new ToolStripMenuItem("Vergrendelscherm");
-        menu.DropDownItems.Add("Afbeelding kiezen…", null, (_, _) => KiesBron(map: false));
-        menu.DropDownItems.Add("Map kiezen (wisselend)…", null, (_, _) => KiesBron(map: true));
-        menu.DropDownItems.Add(new ToolStripMenuItem("Volgende afbeelding nu", null, (_, _) => VergrendelschermToepassen(volgende: true))
+        var menu = Tekst.Item(MenuSleutels.Vergrendelscherm);
+        menu.DropDownItems.Add(Tekst.Item("vergrendel.afbeelding", (_, _) => KiesBron(map: false)));
+        menu.DropDownItems.Add(Tekst.Item("vergrendel.map", (_, _) => KiesBron(map: true)));
+        menu.DropDownItems.Add(new ToolStripMenuItem(Tekst.T("vergrendel.volgende"), null, (_, _) => VergrendelschermToepassen(volgende: true))
         { Enabled = _vergrendel.Bron.Length > 0 });
 
-        var kleur = new ToolStripMenuItem("Kleur");
-        foreach (var (k, tekst) in new[] { (VergrendelKleur.Geen, "Geen"), (VergrendelKleur.Grijswaarden, "Grijswaarden"), (VergrendelKleur.Sepia, "Sepia") })
+        var kleur = Tekst.Item("vergrendel.kleur");
+        foreach (var (k, tekst) in new[] { (VergrendelKleur.Geen, Tekst.T("vergrendel.kleurGeen")), (VergrendelKleur.Grijswaarden, Tekst.T("vergrendel.grijs")), (VergrendelKleur.Sepia, Tekst.T("vergrendel.sepia")) })
             kleur.DropDownItems.Add(new ToolStripMenuItem(tekst, null, (_, _) => { _vergrendel.Kleur = k; BewaarEnToepassen(); }) { Checked = _vergrendel.Kleur == k });
         menu.DropDownItems.Add(kleur);
 
-        var positie = new ToolStripMenuItem("Positie");
-        foreach (var (p, tekst) in new[] { (VergrendelPositie.Vullen, "Vullen (bijsnijden)"), (VergrendelPositie.Passen, "Passen (zwarte rand)") })
+        var positie = Tekst.Item("vergrendel.positie");
+        foreach (var (p, tekst) in new[] { (VergrendelPositie.Vullen, Tekst.T("vergrendel.vullen")), (VergrendelPositie.Passen, Tekst.T("vergrendel.passen")) })
             positie.DropDownItems.Add(new ToolStripMenuItem(tekst, null, (_, _) => { _vergrendel.Positie = p; BewaarEnToepassen(); }) { Checked = _vergrendel.Positie == p });
         menu.DropDownItems.Add(positie);
 
-        var wissel = new ToolStripMenuItem("Wisselen (bij een map)");
-        foreach (var (m, tekst) in new[] { (0, "Niet"), (15, "Elk kwartier"), (60, "Elk uur"), (1440, "Elke dag") })
+        var wissel = Tekst.Item("vergrendel.wisselen");
+        foreach (var (m, tekst) in new[] { (0, Tekst.T("vergrendel.niet")), (15, Tekst.T("vergrendel.kwartier")), (60, Tekst.T("vergrendel.uur")), (1440, Tekst.T("vergrendel.dag")) })
             wissel.DropDownItems.Add(new ToolStripMenuItem(tekst, null, (_, _) => { _vergrendel.WisselMinuten = m; _vergrendel.Bewaar(); ZetWisseltimer(); }) { Checked = _vergrendel.WisselMinuten == m });
         wissel.DropDownItems.Add(new ToolStripSeparator());
-        wissel.DropDownItems.Add(new ToolStripMenuItem("Willekeurige volgorde", null, (_, _) => { _vergrendel.Willekeurig = !_vergrendel.Willekeurig; _vergrendel.Bewaar(); }) { Checked = _vergrendel.Willekeurig });
+        wissel.DropDownItems.Add(new ToolStripMenuItem(Tekst.T("vergrendel.willekeurig"), null, (_, _) => { _vergrendel.Willekeurig = !_vergrendel.Willekeurig; _vergrendel.Bewaar(); }) { Checked = _vergrendel.Willekeurig });
         menu.DropDownItems.Add(wissel);
         return menu;
     }
@@ -213,15 +214,15 @@ internal sealed class TweaksModule : IDisposable
         string? bron = null;
         if (map)
         {
-            using var d = new FolderBrowserDialog { Description = "Map met afbeeldingen voor het vergrendelscherm" };
+            using var d = new FolderBrowserDialog { Description = Tekst.T("vergrendel.mapDialoog") };
             if (d.ShowDialog() == DialogResult.OK) bron = d.SelectedPath;
         }
         else
         {
             using var d = new OpenFileDialog
             {
-                Title = "Afbeelding voor het vergrendelscherm",
-                Filter = "Afbeeldingen|" + string.Join(";", Wallpaper.Extensies.Select(e => "*" + e)),
+                Title = Tekst.T("vergrendel.dialoogTitel"),
+                Filter = Tekst.T("vergrendel.filter") + "|" + string.Join(";", Wallpaper.Extensies.Select(e => "*" + e)),
             };
             if (d.ShowDialog() == DialogResult.OK) bron = d.FileName;
         }
@@ -254,7 +255,7 @@ internal sealed class TweaksModule : IDisposable
     private void VergrendelschermToepassen(bool volgende, bool stil = false)
     {
         string? bron = !volgende && _vergrendel.Huidig is { } h && File.Exists(h) ? h : Vergrendelscherm.KiesVolgende(_vergrendel, _rnd);
-        if (bron is null) { if (!stil) _melding("Geen afbeeldingen gevonden in " + _vergrendel.Bron, ToolTipIcon.Warning); return; }
+        if (bron is null) { if (!stil) _melding(Tekst.T("vergrendel.geenAfbeeldingen", _vergrendel.Bron), ToolTipIcon.Warning); return; }
         _vergrendel.Huidig = bron;
         _vergrendel.Bewaar();
         var hoofd = Scherm.Alle().FirstOrDefault(s => s.Hoofdscherm)?.Grenzen ?? new Rechthoek(0, 0, 1920, 1080);
@@ -268,12 +269,12 @@ internal sealed class TweaksModule : IDisposable
                 string bestand = Vergrendelscherm.Voorbereid(bron, doel, positie, kleur);
                 await VergrendelschermWinRT.Zet(bestand);
                 Log.Schrijf($"Vergrendelscherm: {bron} -> {bestand}");
-                if (!stil) Meld(ui, $"Vergrendelscherm ingesteld: {Path.GetFileName(bron)}", ToolTipIcon.Info);
+                if (!stil) Meld(ui, Tekst.T("vergrendel.ingesteld", Path.GetFileName(bron)), ToolTipIcon.Info);
             }
             catch (Exception ex)
             {
                 Log.Schrijf("Vergrendelscherm: " + ex);
-                Meld(ui, "Vergrendelscherm instellen mislukt: " + ex.Message, ToolTipIcon.Error);
+                Meld(ui, Tekst.T("vergrendel.mislukt", ex.Message), ToolTipIcon.Error);
             }
         });
     }
