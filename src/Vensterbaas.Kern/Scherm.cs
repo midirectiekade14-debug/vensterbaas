@@ -9,7 +9,7 @@ namespace Vensterbaas.Kern;
 public sealed record Scherm(int Nummer, IntPtr Handle, string Apparaat, Rechthoek Grenzen, Rechthoek Werkgebied, bool Hoofdscherm, int Deel = 0)
 {
     /// <summary>Zoals Alle(), maar met elk gesplitst scherm als losse virtuele schermen (Splitsen.Actief).</summary>
-    public static IReadOnlyList<Scherm> AlleVirtueel() => Splitsen.Virtueel(Alle(), Splitsen.Actief);
+    public static IReadOnlyList<Scherm> AlleVirtueel() => Splitsen.Virtueel(Alle(), Splitsen.Actief, Splitsen.Ids);
 
     public static IReadOnlyList<Scherm> Alle()
     {

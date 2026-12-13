@@ -40,7 +40,7 @@ internal sealed class TrayApp : ApplicationContext
         _taakbalk = new TaakbalkModule(() => _inst.Taakbalk);
         _schermbeveiliging = new SchermbeveiligingModule(() => _inst.Schermbeveiliging);
         _tweaks = new TweaksModule((tekst, soort) => _icoon?.ShowBalloonTip(5000, "Vensterbaas", tekst, soort));
-        _splitsen = new SplitsModule(() => _inst.Splitsen);
+        _splitsen = new SplitsModule(() => _inst.Splitsen, Bewaar);
         _sneltoetsen.Ingedrukt += VoerUit;
 
         _icoon = new NotifyIcon
