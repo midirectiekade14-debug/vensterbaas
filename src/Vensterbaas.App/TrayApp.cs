@@ -20,6 +20,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly ScriptModule _scripts;
     private readonly TitelbalkModule _titelbalk;
     private readonly AltTabModule _altTab;
+    private readonly TweaksModule _tweaks;
     private Instellingen _inst;
 
     public TrayApp()
@@ -33,6 +34,7 @@ internal sealed class TrayApp : ApplicationContext
         _scripts = new ScriptModule((titel, tekst) => _icoon?.ShowBalloonTip(5000, titel, tekst, ToolTipIcon.Warning));
         _titelbalk = new TitelbalkModule(() => _inst.Titelbalk);
         _altTab = new AltTabModule(() => _inst.AltTab);
+        _tweaks = new TweaksModule((tekst, soort) => _icoon?.ShowBalloonTip(5000, "Vensterbaas", tekst, soort));
         _sneltoetsen.Ingedrukt += VoerUit;
 
         _icoon = new NotifyIcon
@@ -141,6 +143,8 @@ internal sealed class TrayApp : ApplicationContext
             _inst.Titelbalk.Aan = !_inst.Titelbalk.Aan; Bewaar(); _titelbalk.Herlaad();
         }) { Checked = _inst.Titelbalk.Aan });
         menu.Items.Add(AltTabMenu.Maak(_inst.AltTab, Bewaar, _altTab.Herlaad));
+        menu.Items.Add(_tweaks.TweaksMenu());
+        menu.Items.Add(_tweaks.VergrendelMenu());
 
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Starten met Windows", null, (_, _) => ZetAutostart(!Autostart)) { Checked = Autostart });
@@ -240,6 +244,7 @@ internal sealed class TrayApp : ApplicationContext
             _scripts.Dispose();
             _titelbalk.Dispose();
             _altTab.Dispose();
+            _tweaks.Dispose();
         }
         base.Dispose(disposing);
     }

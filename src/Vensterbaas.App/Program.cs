@@ -7,6 +7,20 @@ internal static class Program
     [STAThread]
     private static void Main(string[] args)
     {
+        // Apart verhoogd hulpproces voor HKLM-tweaks (gestart met UAC-bevestiging door TweaksModule).
+        if (args.Length == 4 && args[0] == "--verhoogd-tweak")
+        {
+            Environment.ExitCode = Tweaks.VoerVerhoogdUit(new EchtRegister(), args[1], args[2], args[3]);
+            return;
+        }
+        // Alleen lezen: huidige vergrendelschermafbeelding via WinRT, naar een bestand (toont dat de WinRT-laag werkt).
+        if (args.Length == 2 && args[0] == "--lees-vergrendelscherm")
+        {
+            try { File.WriteAllText(args[1], "OK " + VergrendelschermWinRT.Huidig()); }
+            catch (Exception ex) { File.WriteAllText(args[1], "FOUT " + ex.GetType().Name + ": " + ex.Message); Environment.ExitCode = 1; }
+            return;
+        }
+
         // Eén exemplaar per gegevensmap, zodat de proefbank naast een gewone Vensterbaas kan draaien.
         string sleutel = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes(Instellingen.Map.ToLowerInvariant())))[..16];
