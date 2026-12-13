@@ -24,6 +24,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly SchermbeveiligingModule _schermbeveiliging;
     private readonly TweaksModule _tweaks;
     private readonly SplitsModule _splitsen;
+    private readonly OpAfstandModule _opAfstand;
     private Instellingen _inst;
 
     public TrayApp()
@@ -42,6 +43,9 @@ internal sealed class TrayApp : ApplicationContext
         _tweaks = new TweaksModule((tekst, soort) => _icoon?.ShowBalloonTip(5000, "Vensterbaas", tekst, soort));
         _splitsen = new SplitsModule(() => _inst.Splitsen, Bewaar);
         _sneltoetsen.Ingedrukt += VoerUit;
+        _opAfstand = new OpAfstandModule(() => _inst.Remote, Bewaar, new OpAfstandHandelingen(
+            () => _voorgrond.Doel(), VoerUit, () => _wallpaper.Volgende(), () => _inst.Dimmen, () => _dimmen.Herlaad()),
+            (tekst, soort) => _icoon?.ShowBalloonTip(5000, "Vensterbaas", tekst, soort));
 
         _icoon = new NotifyIcon
         {
@@ -73,9 +77,11 @@ internal sealed class TrayApp : ApplicationContext
             _icoon.ShowBalloonTip(5000, "Vensterbaas", $"{problemen.Count} sneltoets(en) niet actief:\n" + string.Join("\n", problemen.Take(5)), ToolTipIcon.Warning);
     }
 
-    private void VoerUit(string functieId)
+    private void VoerUit(string functieId) => VoerUit(functieId, _voorgrond.Doel());
+
+    /// <summary>Eén route voor sneltoetsen, menu, triggers en bediening op afstand.</summary>
+    private void VoerUit(string functieId, Venster? doel)
     {
-        var doel = _voorgrond.Doel();
         if (_scripts.VoerUit(functieId, doel) || _schermbeveiliging.VoerUit(functieId)) return;
         var f = Functies.Zoek(functieId);
         if (f is null || doel is null) return;
@@ -157,13 +163,14 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add(_schermbeveiliging.Menu(Bewaar));
         menu.Items.Add(_tweaks.TweaksMenu());
         menu.Items.Add(_tweaks.VergrendelMenu());
+        menu.Items.Add(_opAfstand.Menu());
 
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(new ToolStripMenuItem("Starten met Windows", null, (_, _) => ZetAutostart(!Autostart)) { Checked = Autostart });
         menu.Items.Add("Instellingen openen (JSON)", null, (_, _) => Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Instellingen.Bestand}\"")));
         menu.Items.Add("Instellingen herladen", null, (_, _) =>
         {
-            _inst = LaadVeilig(); RegistreerSneltoetsen(melden: true); _wallpaper.Herlaad(); _triggers.Herlaad(); _muis.Herlaad(); _dimmen.Herlaad(); _titelbalk.Herlaad(); _altTab.Herlaad(); _taakbalk.Herlaad(); _splitsen.Herlaad();
+            _inst = LaadVeilig(); RegistreerSneltoetsen(melden: true); _wallpaper.Herlaad(); _triggers.Herlaad(); _muis.Herlaad(); _dimmen.Herlaad(); _titelbalk.Herlaad(); _altTab.Herlaad(); _taakbalk.Herlaad(); _splitsen.Herlaad(); _opAfstand.Herlaad();
         });
         menu.Items.Add("Logboek openen", null, (_, _) => { if (File.Exists(Log.Bestand)) Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Log.Bestand}\"")); });
         menu.Items.Add(new ToolStripSeparator());
@@ -261,6 +268,7 @@ internal sealed class TrayApp : ApplicationContext
             _schermbeveiliging.Dispose();
             _tweaks.Dispose();
             _splitsen.Dispose();
+            _opAfstand.Dispose();
         }
         base.Dispose(disposing);
     }

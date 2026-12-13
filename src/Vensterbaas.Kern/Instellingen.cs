@@ -67,6 +67,7 @@ public sealed class Instellingen
     public AltTabInstellingen AltTab { get; set; } = new();
     public TaakbalkInstellingen Taakbalk { get; set; } = new();
     public SchermbeveiligingInstellingen Schermbeveiliging { get; set; } = new();
+    public RemoteInstellingen Remote { get; set; } = new();
     public SplitsInstellingen Splitsen { get; set; } = new();
 
     /// <summary>Beheerdersbeleid dat over deze instellingen ligt.</summary>

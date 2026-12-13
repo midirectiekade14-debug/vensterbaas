@@ -120,6 +120,7 @@ public sealed class BeleidTests : IDisposable
         Assert.True(slot.Vast("Windows-tweaks"));
         Assert.True(slot.Vast("Vergrendelscherm"));
         Assert.True(slot.Vast("Scherm splitsen"));
+        Assert.True(slot.Vast("Bediening op afstand"));
     }
 
     [Theory]

@@ -71,10 +71,11 @@ internal static partial class Program
         if (args.Length == 1 && args[0] == "--lees-splitsids") return LeesSplitsIds();
         if (args.Length >= 1 && args[0] == "--lees-tweaks") return LeesTweaks(args.Length > 1 ? args[1] : null);
         if (args.Length >= 1 && args[0] == "--monitorproef") return MonitorProef(args.Length > 1 ? args[1] : null);
+        if (args.Length == 3 && args[0] == "--qr-png") return QrPng(args[1], args[2]);
         if (args.Length == 3 && args[0] == "--binnen")
         {
             Map = args[1]; Exe = args[2];
-            try { Proeven(); ProevenAltTab(); ProevenDimmen(); ProevenIconen(); ProefTaakbalk(); ProevenSchermbeveiliging(); ProefSplitsen(); }
+            try { ProefOpAfstand(); Proeven(); ProevenAltTab(); ProevenDimmen(); ProevenIconen(); ProefTaakbalk(); ProevenSchermbeveiliging(); ProefSplitsen(); }
             catch (Exception ex) { Uitslagen.Add(("onverwachte fout", false, ex.ToString().Replace('\n', ' '))); }
             File.WriteAllLines(Path.Combine(args[1], "uitslag.txt"),
                 Uitslagen.Select(u => $"{(u.ok ? 1 : 0)}\t{Plat(u.naam)}\t{Plat(u.detail)}"));
@@ -122,6 +123,7 @@ internal static partial class Program
         inst.Titelbalk = new TitelbalkInstellingen { Aan = true }; // standaard drie knoppen
         inst.AltTab = new AltTabInstellingen { Aan = true, Stand = AltTabStand.DitScherm }; // hook hangt aan het onzichtbare bureaublad
         inst.Taakbalk = new TaakbalkInstellingen { Aan = true, Schermen = { 1 } }; // proefbureaublad heeft één scherm
+        inst.Remote = new RemoteInstellingen { Aan = true, LanToestaan = false, Poort = VrijePoort() }; // alleen 127.0.0.1
         inst.Bewaar(Path.Combine(map, "instellingen.json"));
 
         IntPtr bureaublad = CreateDesktop(naam, IntPtr.Zero, IntPtr.Zero, 0, DESKTOP_ALL, IntPtr.Zero);

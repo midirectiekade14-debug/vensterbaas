@@ -132,7 +132,7 @@ public sealed class Beleid
             "Taakbalk per scherm" => Vergrendeld || Uit(BeleidFunctie.Taakbalk),
             "Schermbeveiliging" => Uit(BeleidFunctie.Schermbeveiliging),
             "Windows-tweaks" => Vergrendeld || Uit(BeleidFunctie.Tweaks),
-            "Vergrendelscherm" or "Scherm splitsen" => Vergrendeld,
+            "Vergrendelscherm" or "Scherm splitsen" or "Bediening op afstand" => Vergrendeld,
             "Scripts" => ScriptsGeblokkeerd,
             "Titelbalkknoppen" or "Instellingen openen (JSON)" => Vergrendeld,
             _ => false,

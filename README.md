@@ -80,6 +80,13 @@ Traymenu *Windows-tweaks*, elk los aan/uit:
 Vóór elke wijziging gaat de oude waarde naar `<gegevensmap>\tweaks-terugzet.json`; *Alles terugzetten…* zet die terug (HKLM via het hulpproces). *Welke registerwaarden?* toont precies wat elke tweak raakt.
 Alleen-lezen controle op deze pc: `Proefbank.exe --lees-tweaks [uitslag.txt]` (register achter een alleen-lezen laag) en `Vensterbaas.exe --lees-vergrendelscherm <uitslag.txt>`.
 
+## Bediening op afstand (fase 4)
+Traymenu *Bediening op afstand* (standaard uit): *Aan*, *Bereikbaar via het netwerk (LAN)…*, *Koppel-QR tonen…*, *Token vernieuwen*.
+Een kleine eigen HTTP-server (TcpListener, geen beheerdersrechten of URL-ACL) luistert standaard alleen op `127.0.0.1`; pas met `Remote.LanToestaan` op alle adressen. Poort in `Remote.Poort` (1025-65535, standaard 47800). Vensterbaas wijzigt geen firewallregels; Windows Firewall kan bij LAN om toestemming vragen.
+Beveiliging: token van 32 willekeurige bytes (base64url) in `<gegevensmap>\opafstand-token.txt`, verplicht op elke aanvraag als header `X-Vensterbaas-Token` (of `Authorization: Bearer`) of als cookie. De koppel-QR bevat een eenmalige code (10 minuten geldig) die de cookie zet. Constant-time vergelijken; na 10 mislukte pogingen per minuut 5 minuten blokkade (429). POST met alleen een cookie vraagt ook header `X-Vensterbaas` (tegen CSRF). Alleen deze acties bestaan:
+`GET /api/status`, `GET /api/functies`, `POST /api/functie/{id}` (op het voorgrondvenster, zelfde route als sneltoetsen), `POST /api/profiel/{naam}`, `POST /api/wallpaper/volgende`, `POST /api/monitor/dim[?aan=1|0]` (zonder parameter: wisselen). `GET /` is de telefoonpagina (ingebakken, geen CDN).
+De QR-code maakt Vensterbaas zelf (Kern/QrCode.cs, bytemodus, niveau M). Beeldcontrole zonder iets te tonen: `Vensterbaas.exe --koppel-qr-beeld <pad.png>`.
+
 ## Bouwen en testen
 ```powershell
 dotnet build -c Release

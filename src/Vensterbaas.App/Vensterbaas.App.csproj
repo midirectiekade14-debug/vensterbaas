@@ -20,4 +20,8 @@
     <ProjectReference Include="..\Vensterbaas.Kern\Vensterbaas.Kern.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <EmbeddedResource Include="OpAfstandPagina.html" LogicalName="Vensterbaas.OpAfstandPagina.html" />
+  </ItemGroup>
+
 </Project>
