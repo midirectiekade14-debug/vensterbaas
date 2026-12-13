@@ -33,6 +33,10 @@ Acties, in volgorde: `functie` (id uit het traymenu, op het venster) of `program
 ```
 Na wijzigen: traymenu, *Instellingen herladen*.
 
+## Bureaubladiconen (fase 2)
+Traymenu *Bureaubladiconen*: *Indeling opslaan…* legt naam en positie van elk bureaubladicoon vast, plus de schermindeling, in `<gegevensmap>\iconen\<naam>.json`. *Laden: <naam>* zet ze terug: koppelen op naam, nieuwe en verdwenen iconen worden overgeslagen en geteld. Is de schermindeling veranderd, dan gaat elk icoon naar dezelfde relatieve plek op het scherm met hetzelfde volgnummer. Staat *automatisch schikken* of *uitlijnen op raster* aan, dan meldt Vensterbaas dat, want Windows kan de iconen dan verschuiven.
+Alleen-lezen controle van het echte bureaublad: `Proefbank.exe --lees-bureaublad`.
+
 ## Bouwen en testen
 ```powershell
 dotnet build -c Release
