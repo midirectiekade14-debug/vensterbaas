@@ -4,9 +4,13 @@ using static Vensterbaas.Kern.Interop.NativeMethods;
 
 namespace Vensterbaas.Kern;
 
-/// <summary>Eén fysieke monitor. Nummer = positie van links naar rechts (1-based), zoals de gebruiker ze ziet.</summary>
-public sealed record Scherm(int Nummer, IntPtr Handle, string Apparaat, Rechthoek Grenzen, Rechthoek Werkgebied, bool Hoofdscherm)
+/// <summary>Eén fysieke monitor. Nummer = positie van links naar rechts (1-based), zoals de gebruiker ze ziet.
+/// Deel &gt; 0: een virtueel deel van een gesplitst scherm (zie Splitsen), 1-based binnen dat scherm.</summary>
+public sealed record Scherm(int Nummer, IntPtr Handle, string Apparaat, Rechthoek Grenzen, Rechthoek Werkgebied, bool Hoofdscherm, int Deel = 0)
 {
+    /// <summary>Zoals Alle(), maar met elk gesplitst scherm als losse virtuele schermen (Splitsen.Actief).</summary>
+    public static IReadOnlyList<Scherm> AlleVirtueel() => Splitsen.Virtueel(Alle(), Splitsen.Actief);
+
     public static IReadOnlyList<Scherm> Alle()
     {
         var ruw = new List<(IntPtr h, string dev, Rechthoek g, Rechthoek w, bool p)>();
@@ -28,7 +32,10 @@ public sealed record Scherm(int Nummer, IntPtr Handle, string Apparaat, Rechthoe
     {
         schermen ??= Alle();
         var h = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-        return schermen.FirstOrDefault(s => s.Handle == h) ?? schermen[0];
+        var kandidaten = schermen.Where(s => s.Handle == h).ToList();
+        if (kandidaten.Count > 1) // gesplitst scherm: het deel waar het venster het meest op ligt
+            return kandidaten[Geometrie.MeesteOverlap(new Venster(hwnd).Rechthoek, kandidaten.Select(k => k.Werkgebied).ToList())];
+        return kandidaten.FirstOrDefault() ?? schermen[0];
     }
 
     internal static Rechthoek Naar(RECT r) => Rechthoek.VanRanden(r.Left, r.Top, r.Right, r.Bottom);

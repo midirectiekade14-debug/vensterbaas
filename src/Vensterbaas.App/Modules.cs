@@ -60,7 +60,7 @@ internal sealed class SnapModule : IDisposable
         var nu = v.Rechthoek;
         if (nu.Breedte != _start.Breedte || nu.Hoogte != _start.Hoogte) return; // was formaat wijzigen, geen verplaatsing
 
-        var werk = Scherm.Alle().Select(s => s.Werkgebied).ToList();
+        var werk = Scherm.AlleVirtueel().Select(s => s.Werkgebied).ToList(); // gesplitst: ook de randen van de delen
         var buren = inst.NaarVensters
             ? Venster.AlleAppVensters().Where(b => b.Handle != hwnd && b.Toestand == Toestand.Normaal).Select(b => b.Rechthoek).ToList()
             : new List<Rechthoek>();

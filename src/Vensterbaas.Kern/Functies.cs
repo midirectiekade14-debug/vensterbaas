@@ -60,6 +60,7 @@ public static class Functies
 
         l.Add(new("maximaal", "Maximaliseren / herstellen", "Venster",
             v => { if (v.Toestand == Toestand.Maximaal) v.Herstel(); else v.Maximaliseer(); }));
+        l.Add(new("maximaal-in-deel", "Maximaal in schermdeel", "Venster", MaximaalInDeel));
         l.Add(new("minimaliseren", "Minimaliseren", "Venster", v => v.Minimaliseer()));
         l.Add(new("altijd-bovenop", "Altijd bovenop aan/uit", "Venster", v => v.ZetAltijdBovenop(!v.AltijdBovenop)));
         l.Add(new("transparantie", "Doorzichtig aan/uit (80%)", "Venster",
@@ -79,21 +80,21 @@ public static class Functies
         }
         l.Add(new("minimaliseer-rest-op-scherm", "Andere vensters op dit scherm minimaliseren", "Schermen", v =>
         {
-            var schermen = Scherm.Alle();
+            var schermen = Scherm.AlleVirtueel();
             var mijn = Scherm.VanVenster(v.Handle, schermen);
             foreach (var ander in Venster.AlleAppVensters())
                 if (ander.Handle != v.Handle && ander.Toestand != Toestand.Minimaal
-                    && Scherm.VanVenster(ander.Handle, schermen).Handle == mijn.Handle)
+                    && Scherm.VanVenster(ander.Handle, schermen).Nummer == mijn.Nummer)
                     ander.Minimaliseer();
         }));
         l.Add(new("alles-naar-dit-scherm", "Alle vensters naar dit scherm halen", "Schermen", v =>
         {
-            var schermen = Scherm.Alle();
+            var schermen = Scherm.AlleVirtueel();
             var doel = Scherm.VanVenster(v.Handle, schermen);
             foreach (var ander in Venster.AlleAppVensters())
             {
                 var van = Scherm.VanVenster(ander.Handle, schermen);
-                if (van.Handle == doel.Handle || ander.Toestand == Toestand.Minimaal) continue;
+                if (van.Nummer == doel.Nummer || ander.Toestand == Toestand.Minimaal) continue;
                 ander.ZetRechthoek(Geometrie.NaarAnderWerkgebied(ander.Rechthoek, van.Werkgebied, doel.Werkgebied));
             }
         }));
@@ -102,14 +103,17 @@ public static class Functies
 
     public static void DeelIn(Venster v, Indeling i)
     {
-        var scherm = Scherm.VanVenster(v.Handle);
-        if (i == Kern.Indeling.Maximaal) { v.Maximaliseer(); return; }
+        var scherm = Scherm.VanVenster(v.Handle, Scherm.AlleVirtueel());
+        if (i == Kern.Indeling.Maximaal) { if (scherm.Deel > 0) v.ZetRechthoek(scherm.Werkgebied); else v.Maximaliseer(); return; }
         v.ZetRechthoek(Geometrie.Indeel(scherm.Werkgebied, i, v.Rechthoek));
     }
 
+    /// <summary>Vult precies het schermdeel van het venster; op een niet-gesplitst scherm gewoon maximaliseren.</summary>
+    public static void MaximaalInDeel(Venster v) => DeelIn(v, Kern.Indeling.Maximaal);
+
     public static void NaarScherm(Venster v, int stap)
     {
-        var schermen = Scherm.Alle();
+        var schermen = Scherm.AlleVirtueel();
         if (schermen.Count < 2) return;
         var van = Scherm.VanVenster(v.Handle, schermen);
         var naar = schermen[Geometrie.Rond(van.Nummer - 1, schermen.Count, stap)];
@@ -118,11 +122,11 @@ public static class Functies
 
     public static void NaarSchermNummer(Venster v, int nummer)
     {
-        var schermen = Scherm.Alle();
+        var schermen = Scherm.AlleVirtueel();
         if (nummer < 1 || nummer > schermen.Count) return;
         var van = Scherm.VanVenster(v.Handle, schermen);
         var naar = schermen[nummer - 1];
-        if (van.Handle != naar.Handle) Verplaats(v, van, naar);
+        if (van.Nummer != naar.Nummer) Verplaats(v, van, naar);
     }
 
     private static void Verplaats(Venster v, Scherm van, Scherm naar)
@@ -130,6 +134,7 @@ public static class Functies
         bool wasMax = v.Toestand == Toestand.Maximaal;
         if (wasMax) v.Herstel();
         v.ZetRechthoek(Geometrie.NaarAnderWerkgebied(v.Rechthoek, van.Werkgebied, naar.Werkgebied));
-        if (wasMax) v.Maximaliseer();
+        if (wasMax && naar.Deel > 0) v.ZetRechthoek(naar.Werkgebied); // maximaal in een deel = het deel vullen
+        else if (wasMax) v.Maximaliseer();
     }
 }
