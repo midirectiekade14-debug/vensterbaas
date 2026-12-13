@@ -35,11 +35,22 @@ public sealed class WallpaperInstellingen
     public List<WallpaperScherm> Schermen { get; set; } = new();
 }
 
+/// <summary>Muisbeheer: cursor laten doorlopen langs de buitenrand en niet blijven haken op ongelijke randen.</summary>
+public sealed class MuisInstellingen
+{
+    /// <summary>Hoofdschakelaar voor doorlopen; de richtingen hieronder kiezen welke randen meedoen.</summary>
+    public bool Wrap { get; set; }
+    public bool WrapHorizontaal { get; set; } = true;
+    public bool WrapVerticaal { get; set; } = true;
+    public bool AntiHaken { get; set; }
+}
+
 public sealed class Instellingen
 {
     public List<SneltoetsKoppeling> Sneltoetsen { get; set; } = new();
     public SnapInstellingen Snappen { get; set; } = new();
     public WallpaperInstellingen Wallpaper { get; set; } = new();
+    public MuisInstellingen Muis { get; set; } = new();
 
     /// <summary>Gegevensmap; VENSTERBAAS_MAP wijst een andere map aan (proefbank, draagbare installatie).</summary>
     public static string Map =>

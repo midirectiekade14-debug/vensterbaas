@@ -58,6 +58,8 @@ internal static class Program
         Directory.CreateDirectory(map);
         Environment.SetEnvironmentVariable("VENSTERBAAS_MAP", map);
         var inst = new Instellingen { Snappen = new SnapInstellingen { Aan = true, Drempel = 20, NaarVensters = true } };
+        // Muisbeheer aan: de hook hangt aan het onzichtbare bureaublad en krijgt dus geen invoer van de gebruiker.
+        inst.Muis = new MuisInstellingen { Wrap = true, AntiHaken = true };
         inst.Bewaar(Path.Combine(map, "instellingen.json"));
 
         IntPtr bureaublad = CreateDesktop(naam, IntPtr.Zero, IntPtr.Zero, 0, DESKTOP_ALL, IntPtr.Zero);
@@ -104,6 +106,12 @@ internal static class Program
             Thread.Sleep(300);
             CloseDesktop(bureaublad);
         }
+
+        // Muisbeheer: de module moet de WH_MOUSE_LL-hook hebben gezet zonder fouten (bewegen kan hier niet: geen nagebootste invoer).
+        var logTekst = File.Exists(Path.Combine(map, "log.txt")) ? File.ReadAllText(Path.Combine(map, "log.txt")) : "";
+        Uitslagen.Add(("muisbeheer hook gezet", logTekst.Contains("Muisbeheer aan"),
+            logTekst.Split('\n').FirstOrDefault(r => r.Contains("Muisbeheer"))?.Trim() ?? "geen logregel"));
+        Uitslagen.Add(("muisbeheer zonder fouten", !logTekst.Contains("muishook") && !logTekst.Contains("hook niet gezet"), ""));
 
         foreach (var (n, ok, d) in Uitslagen) Console.WriteLine($"{(ok ? "OK  " : "FOUT")} {n,-40} {d}");
         var log = Path.Combine(map, "log.txt");
