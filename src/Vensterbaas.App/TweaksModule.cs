@@ -24,7 +24,8 @@ internal sealed class TweaksModule : IDisposable
     {
         _melding = melding;
         _winX = new WinXSneltoets();
-        _winX.Zet(_inst.WinXOpMuis, _inst.WinXSneltoets);
+        // Beheerder heeft tweaks uitgeschakeld: geen Win+X-sneltoets registreren.
+        _winX.Zet(_inst.WinXOpMuis && !Beleid.Huidig.Uit(BeleidFunctie.Tweaks), _inst.WinXSneltoets);
         _wissel.Tick += (_, _) => VergrendelschermToepassen(volgende: true, stil: true);
         ZetWisseltimer();
     }

@@ -92,3 +92,11 @@ tools\Proefbank\bin\Release\net8.0-windows\Proefbank.exe src\Vensterbaas.App\bin
 ```
 
 Gegevens staan in `%APPDATA%\Vensterbaas` (of de map uit `VENSTERBAAS_MAP`).
+
+## Publiceren en installeren (fase 4)
+`powershell -ExecutionPolicy Bypass -File tools\publiceer.ps1` bouwt, test en zet een self-contained `Vensterbaas.exe` (win-x64, één bestand) in `artifacts\publish\`. Is Inno Setup 6 aanwezig, dan komt de installer in `artifacts\installer\`; anders wordt die stap overgeslagen.
+De installer werkt per gebruiker (`%LOCALAPPDATA%\Programs\Vensterbaas`, geen admin). Stil: `/VERYSILENT /SUPPRESSMSGBOXES`, met autostart erbij `/TASKS="autostart"`. Verwijderen haalt de autostart weg en laat `%APPDATA%\Vensterbaas` staan.
+`Vensterbaas.exe --versie` en `--zelftest` sluiten direct af.
+
+## Beheerdersbeleid
+Kopieer `beleid\Vensterbaas.admx` en de mappen `nl-NL`/`en-US` naar `%SystemRoot%\PolicyDefinitions` (of de centrale opslag). Waarden onder `Software\Policies\Vensterbaas`: DWORD `Uit<Functie>` (Snappen, Muisbeheer, Dimmen, Triggers, Scripts, Taakbalk, AltTab, Schermbeveiliging, Tweaks), `ScriptsVerbieden`, `InstellingenVergrendelen`, en tekst `WallpaperMap`. HKLM wint van HKCU wint van `instellingen.json`. Vastgelegde menu-items zijn grijs; een gewijzigd beleid gaat in na *Instellingen herladen*.

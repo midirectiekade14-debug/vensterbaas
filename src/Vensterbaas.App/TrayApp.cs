@@ -61,7 +61,7 @@ internal sealed class TrayApp : ApplicationContext
         catch (Exception ex)
         {
             Log.Schrijf("Instellingen onleesbaar, standaard gebruikt: " + ex.Message);
-            return Instellingen.Standaard();
+            return Instellingen.Standaard().MetBeleid();
         }
     }
 
@@ -168,6 +168,7 @@ internal sealed class TrayApp : ApplicationContext
         menu.Items.Add("Logboek openen", null, (_, _) => { if (File.Exists(Log.Bestand)) Process.Start(new ProcessStartInfo("notepad.exe", $"\"{Log.Bestand}\"")); });
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add("Afsluiten", null, (_, _) => ExitThread());
+        BeleidMenu.Pas(menu.Items, _inst.Beleid);
     }
 
     private void Bewaar()

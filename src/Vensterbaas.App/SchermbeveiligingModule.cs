@@ -91,6 +91,7 @@ internal sealed class SchermbeveiligingModule : IDisposable
 
     public void Start(string reden)
     {
+        if (Beleid.Huidig.Uit(BeleidFunctie.Schermbeveiliging)) return; // ook sneltoets, trigger en bericht
         if (Loopt) return;
         _idle.Gestart();
         var inst = _instellingen();
