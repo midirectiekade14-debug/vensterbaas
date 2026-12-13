@@ -45,6 +45,15 @@ public sealed class MuisInstellingen
     public bool AntiHaken { get; set; }
 }
 
+public sealed class DimInstellingen
+{
+    public DimStand Stand { get; set; } = DimStand.Uit;
+    /// <summary>Dimniveau 0-90 procent.</summary>
+    public int Procent { get; set; } = 50;
+    /// <summary>Kleur van de overlay als #RRGGBB.</summary>
+    public string Kleur { get; set; } = "#000000";
+}
+
 public sealed class Instellingen
 {
     public List<SneltoetsKoppeling> Sneltoetsen { get; set; } = new();
@@ -52,6 +61,7 @@ public sealed class Instellingen
     public WallpaperInstellingen Wallpaper { get; set; } = new();
     public List<Trigger> Triggers { get; set; } = new();
     public MuisInstellingen Muis { get; set; } = new();
+    public DimInstellingen Dimmen { get; set; } = new();
 
     /// <summary>Gegevensmap; VENSTERBAAS_MAP wijst een andere map aan (proefbank, draagbare installatie).</summary>
     public static string Map =>

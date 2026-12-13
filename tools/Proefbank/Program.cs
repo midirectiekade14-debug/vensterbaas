@@ -8,7 +8,7 @@ using Vensterbaas.Kern;
 
 namespace Proefbank;
 
-internal static class Program
+internal static partial class Program
 {
     private const uint DESKTOP_ALL = 0x01FF | 0x000F0000;
     private const int WM_SYSCOMMAND = 0x0112, SC_MOVE = 0xF010;
@@ -41,9 +41,10 @@ internal static class Program
     private static int Main(string[] args)
     {
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2); // zelfde pixels als Vensterbaas
-        if (args.Length == 2 && args[0] == "--binnen")
+        if (args.Length == 3 && args[0] == "--binnen")
         {
-            try { Proeven(); }
+            Map = args[1]; Exe = args[2];
+            try { Proeven(); ProevenDimmen(); }
             catch (Exception ex) { Uitslagen.Add(("onverwachte fout", false, ex.ToString().Replace('\n', ' '))); }
             File.WriteAllLines(Path.Combine(args[1], "uitslag.txt"),
                 Uitslagen.Select(u => $"{(u.ok ? 1 : 0)}\t{u.naam}\t{u.detail.Replace('\t', ' ')}"));
@@ -66,6 +67,7 @@ internal static class Program
         });
         // Muisbeheer aan: de hook hangt aan het onzichtbare bureaublad en krijgt dus geen invoer van de gebruiker.
         inst.Muis = new MuisInstellingen { Wrap = true, AntiHaken = true };
+        inst.Dimmen = new DimInstellingen { Stand = DimStand.AllesBehalveActief, Procent = 50 };
         inst.Bewaar(Path.Combine(map, "instellingen.json"));
 
         IntPtr bureaublad = CreateDesktop(naam, IntPtr.Zero, IntPtr.Zero, 0, DESKTOP_ALL, IntPtr.Zero);
@@ -82,13 +84,14 @@ internal static class Program
                 return 1;
             }
             appPid = pi.dwProcessId;
+            File.WriteAllText(Path.Combine(map, "app.pid"), appPid.ToString());
             CloseHandle(pi.hThread); CloseHandle(pi.hProcess);
             Thread.Sleep(2000);
 
             // De proeven draaien in een eigen proces dat vanaf de start op het onzichtbare bureaublad leeft.
             string zelf = Environment.ProcessPath!;
             var si2 = new STARTUPINFO { cb = Marshal.SizeOf<STARTUPINFO>(), lpDesktop = naam };
-            if (!CreateProcess(zelf, $"\"{zelf}\" --binnen \"{map}\"", IntPtr.Zero, IntPtr.Zero, false, CREATE_NO_WINDOW,
+            if (!CreateProcess(zelf, $"\"{zelf}\" --binnen \"{map}\" \"{exe}\"", IntPtr.Zero, IntPtr.Zero, false, CREATE_NO_WINDOW,
                     IntPtr.Zero, null, ref si2, out var pi2))
             {
                 Console.Error.WriteLine("Proefproces starten mislukt: " + Marshal.GetLastWin32Error());
@@ -109,6 +112,10 @@ internal static class Program
         finally
         {
             if (appPid != 0) try { Process.GetProcessById(appPid).Kill(); } catch { }
+            // Het proefproces kan Vensterbaas met andere instellingen herstart hebben.
+            var pidBestand = Path.Combine(map, "app.pid");
+            if (File.Exists(pidBestand) && int.TryParse(File.ReadAllText(pidBestand), out int laatste) && laatste != appPid)
+                try { Process.GetProcessById(laatste).Kill(); } catch { }
             Thread.Sleep(300);
             CloseDesktop(bureaublad);
         }
