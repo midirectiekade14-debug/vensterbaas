@@ -65,6 +65,17 @@ Stopt bij een toets, muisknop of muisbeweging boven `StopDrempel` (fysieke pixel
   "Uitsluiten": [ "vlc.exe" ], "StopDrempel": 10, "DiashowSeconden": 10 }
 ```
 
+## Vergrendelscherm en Windows-tweaks (fase 3)
+Traymenu *Vergrendelscherm*: afbeelding of map kiezen (bij een map wisselend: niet, elk kwartier, elk uur, elke dag; willekeurig of op volgorde), kleur *Geen*/*Grijswaarden*/*Sepia*, positie *Vullen* (bijsnijden) of *Passen* (zwarte rand). Vensterbaas bewerkt de afbeelding vooraf naar de fysieke resolutie van het hoofdscherm in `<gegevensmap>\vergrendelscherm` en zet hem via WinRT `LockScreen.SetImageFileAsync`. Instellingen in `vergrendelscherm.json`. Het App-project bouwt daarvoor op `net8.0-windows10.0.19041.0`; de uitvoer blijft in `bin\Release\net8.0-windows`.
+
+Traymenu *Windows-tweaks*, elk los aan/uit:
+- *Klassiek contextmenu in Verkenner*: `HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32` (standaardwaarde leeg). Werkt na *Verkenner herstarten…* (met waarschuwing, alleen op verzoek) of opnieuw aanmelden.
+- *Vergrendelscherm overslaan*: `HKLM\SOFTWARE\Policies\Microsoft\Windows\Personalization\NoLockScreen` = 1. Vraagt beheerdersrechten: na uitleg start Vensterbaas een apart hulpproces (`Vensterbaas.exe --verhoogd-tweak …`) dat je zelf in UAC bevestigt.
+- *Win+X-menu op muispositie*: eigen sneltoets (standaard `Ctrl+Alt+X`, in `tweaks.json`) opent een snelmenu met dezelfde soort snelkoppelingen waar de muis staat. Geen register.
+
+Vóór elke wijziging gaat de oude waarde naar `<gegevensmap>\tweaks-terugzet.json`; *Alles terugzetten…* zet die terug (HKLM via het hulpproces). *Welke registerwaarden?* toont precies wat elke tweak raakt.
+Alleen-lezen controle op deze pc: `Proefbank.exe --lees-tweaks [uitslag.txt]` (register achter een alleen-lezen laag) en `Vensterbaas.exe --lees-vergrendelscherm <uitslag.txt>`.
+
 ## Bouwen en testen
 ```powershell
 dotnet build -c Release
