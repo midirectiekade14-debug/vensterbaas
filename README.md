@@ -49,6 +49,13 @@ tools\Proefbank\bin\Release\net8.0-windows\Proefbank.exe --monitorproef [uitslag
 Traymenu *Alt+Tab-wisselaar* (standaard uit). Aan: Alt+Tab en Alt+Shift+Tab openen een eigen wisselaar; Alt loslaten kiest, Esc annuleert. Standen in `instellingen.json` onder `AltTab.Stand`: `DitScherm` (alleen vensters van het huidige scherm), `AlleVensters`, `AlleSchermenEigen` (op elk scherm een wisselaar met de eigen vensters), `AlleSchermenAlles`. `AltTab.SchermVan`: `ActiefVenster` of `Muis`.
 De toetsenbordhook slikt alleen Tab en Esc, nooit Alt; faalt de hook, dan werkt Windows' eigen Alt+Tab. Proefroute zonder toetsen: bericht `Vensterbaas.AltTab.Proef` (wParam 0 open, 1 volgende, 2 vorige, 3 kies, 4 annuleer) aan het venster "Vensterbaas Alt+Tab ontvanger".
 
+## Taakbalk per scherm (fase 3)
+Traymenu *Taakbalk per scherm*, of `Taakbalk` in `instellingen.json` (standaard uit):
+`Schermen` leeg = alle schermen behalve het hoofdscherm, anders de gekozen nummers (1, 2, ... van links naar rechts);
+`Positie` `Onder` of `Boven`; `KnopBreedte` in logische pixels (knoppen krimpen bij veel vensters); `ToonKlok`.
+Elke balk is een appbar (`SHAppBarMessage`), dus het werkgebied van dat scherm krimpt mee. Klik = activeren of
+minimaliseren, middelklik = sluiten, rechtsklik = naar ander scherm / altijd bovenop / sluiten; boven een knop blijven = voorbeeld.
+
 ## Bouwen en testen
 ```powershell
 dotnet build -c Release
