@@ -52,6 +52,6 @@ internal static class IconenModule
     private static void Fout(NotifyIcon icoon, string wat, Exception ex)
     {
         Log.Schrijf($"{wat}: {ex.Message}");
-        icoon.ShowBalloonTip(5000, "Vensterbaas", Tekst.T("melding.mislukt", wat, ex.Message), ToolTipIcon.Error);
+        icoon.ShowBalloonTip(5000, "Vensterbaas", Tekst.T("melding.mislukt", wat, MeldingFout.Van(ex)), ToolTipIcon.Error);
     }
 }

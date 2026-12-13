@@ -93,7 +93,7 @@ internal sealed class TweaksModule : IDisposable
         catch (Exception ex)
         {
             Log.Schrijf($"Tweak {t.Id}: {ex.Message}");
-            _melding(Tekst.T("melding.mislukt", TNaam(t), ex.Message), ToolTipIcon.Error);
+            _melding(Tekst.T("melding.mislukt", TNaam(t), MeldingFout.Van(ex)), ToolTipIcon.Error);
         }
     }
 
@@ -155,7 +155,7 @@ internal sealed class TweaksModule : IDisposable
         catch (Exception ex)
         {
             Log.Schrijf("Terugzetten: " + ex.Message);
-            _melding(Tekst.T("tweaks.terugMislukt", ex.Message), ToolTipIcon.Error);
+            _melding(Tekst.T("tweaks.terugMislukt", MeldingFout.Van(ex)), ToolTipIcon.Error);
         }
     }
 
@@ -274,7 +274,7 @@ internal sealed class TweaksModule : IDisposable
             catch (Exception ex)
             {
                 Log.Schrijf("Vergrendelscherm: " + ex);
-                Meld(ui, Tekst.T("vergrendel.mislukt", ex.Message), ToolTipIcon.Error);
+                Meld(ui, Tekst.T("vergrendel.mislukt", MeldingFout.Van(ex)), ToolTipIcon.Error);
             }
         });
     }
@@ -300,10 +300,16 @@ internal sealed class TweaksModule : IDisposable
         public WinXSneltoets()
         {
             CreateHandle(new CreateParams());
+        }
+
+        /// <summary>Bij elk openen opnieuw vullen, zodat een taalwissel meteen zichtbaar is.</summary>
+        private void Vul()
+        {
+            _menu.Items.Clear();
             foreach (var i in Tweaks.WinXMenu)
             {
                 if (i.Tekst == "-") { _menu.Items.Add(new ToolStripSeparator()); continue; }
-                _menu.Items.Add(i.Tekst, null, (_, _) => Start(i));
+                _menu.Items.Add(i.Weergave, null, (_, _) => Start(i));
             }
         }
 
@@ -325,7 +331,7 @@ internal sealed class TweaksModule : IDisposable
 
         protected override void WndProc(ref Message m)
         {
-            if (m.Msg == WM_HOTKEY && m.WParam.ToInt32() == Id) _menu.Show(Cursor.Position); // fysieke pixels
+            if (m.Msg == WM_HOTKEY && m.WParam.ToInt32() == Id) { Vul(); _menu.Show(Cursor.Position); } // fysieke pixels
             base.WndProc(ref m);
         }
 

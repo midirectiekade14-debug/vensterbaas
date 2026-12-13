@@ -1,6 +1,11 @@
 namespace Vensterbaas.Kern;
 
-public sealed record Functie(string Id, string Naam, string Groep, Action<Venster> Uitvoeren);
+/// <summary>Functie met vaste id; Naam en Groep zijn de Nederlandse bron (logboek), Weergave/GroepWeergave de gekozen taal.</summary>
+public sealed record Functie(string Id, string Naam, string Groep, Action<Venster> Uitvoeren)
+{
+    public string Weergave => Tekst.FunctieNaam(Id, Naam);
+    public string GroepWeergave => Tekst.GroepNaam(Groep);
+}
 
 /// <summary>Bibliotheek met ingebouwde functies. Elke functie werkt op één doelvenster.</summary>
 public static class Functies

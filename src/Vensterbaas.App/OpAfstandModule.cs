@@ -74,7 +74,7 @@ internal sealed class OpAfstandModule : IDisposable
         catch (Exception ex)
         {
             Log.Schrijf("Op afstand starten mislukt: " + ex.Message);
-            _melding(Tekst.T("afstand.startMislukt", ex.Message), ToolTipIcon.Warning);
+            _melding(Tekst.T("afstand.startMislukt", MeldingFout.Van(ex)), ToolTipIcon.Warning);
             Stop();
         }
     }
@@ -188,7 +188,7 @@ internal sealed class OpAfstandModule : IDisposable
         {
             OpAfstandActie.Pagina => null,
             OpAfstandActie.Status => await OpUi(Status, tk),
-            OpAfstandActie.Functies => await OpUi(() => (object)Functies.AlleMetExtra.Select(f => new { id = f.Id, naam = f.Naam, groep = f.Groep }).ToList(), tk),
+            OpAfstandActie.Functies => await OpUi(() => FunctieLijst(Tekst.PaginaTaal(OpAfstandRouter.Query(pad).GetValueOrDefault("taal"), headers.GetValueOrDefault("Accept-Language"))), tk),
             OpAfstandActie.Functie => await OpUi(() => VoerFunctieUit(r.Argument!), tk),
             OpAfstandActie.Profiel => await OpUi(() => LaadProfiel(r.Argument!), tk),
             OpAfstandActie.WallpaperVolgende => await OpUi(() => { _h.WallpaperVolgende(); return (object)new { ok = true }; }, tk),
@@ -261,6 +261,10 @@ internal sealed class OpAfstandModule : IDisposable
     }
 
     private static string? _pagina;
+    /// <summary>Functies voor de telefoon: id blijft vast, naam en groep in de taal van de pagina.</summary>
+    private static object FunctieLijst(string taal) =>
+        Functies.AlleMetExtra.Select(f => new { id = f.Id, naam = Tekst.FunctieNaam(f.Id, f.Naam, taal), groep = Tekst.GroepNaam(f.Groep, taal) }).ToList();
+
     /// <summary>De telefoonpagina met de teksten ({{pagina.*}}) ingevuld in de gevraagde taal.</summary>
     private static string Pagina(string taal)
     {

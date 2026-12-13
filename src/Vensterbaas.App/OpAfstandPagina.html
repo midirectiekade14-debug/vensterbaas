@@ -92,7 +92,7 @@ async function ververs() {
 async function laadFuncties() {
   const doel = document.getElementById("functies");
   try {
-    const lijst = await vraag("GET", "/api/functies");
+    const lijst = await vraag("GET", "/api/functies?taal={{pagina.lang}}");
     const groepen = new Map();
     for (const f of lijst) { if (!groepen.has(f.groep)) groepen.set(f.groep, []); groepen.get(f.groep).push(f); }
     for (const [groep, fs] of groepen) {

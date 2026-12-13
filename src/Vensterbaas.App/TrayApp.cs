@@ -116,10 +116,10 @@ internal sealed class TrayApp : ApplicationContext
             .ToDictionary(g => g.Key, g => g.First().Toetsen, StringComparer.OrdinalIgnoreCase);
         foreach (var groep in Functies.AlleMetExtra.GroupBy(f => f.Groep))
         {
-            var sub = new ToolStripMenuItem(Tekst.TOf("groep." + groep.Key, groep.Key)) { Name = "groep." + groep.Key };
+            var sub = new ToolStripMenuItem(Tekst.GroepNaam(groep.Key)) { Name = "groep." + groep.Key };
             foreach (var f in groep)
             {
-                var item = new ToolStripMenuItem(Tekst.FunctieNaam(f.Id, f.Naam), null, (_, _) => VoerUit(f.Id)) { Name = "functie." + f.Id };
+                var item = new ToolStripMenuItem(f.Weergave, null, (_, _) => VoerUit(f.Id)) { Name = "functie." + f.Id };
                 if (sneltoetsVan.TryGetValue(f.Id, out var t)) item.ShortcutKeyDisplayString = t;
                 sub.DropDownItems.Add(item);
             }
@@ -235,6 +235,11 @@ internal sealed class TrayApp : ApplicationContext
                 regels.Add("## " + kop + " " + Tekst.Taal);
                 foreach (var m in menu.Items.OfType<ToolStripMenuItem>())
                     regels.Add($"{m.Name}\t{(m.Enabled ? 1 : 0)}\t{m.Text}\t{m.ToolTipText}");
+                // Daarna de groepen en functies uit "Functies (actief venster)".
+                if (menu.Items["menu.functies"] is ToolStripMenuItem functies)
+                    foreach (var g in functies.DropDownItems.OfType<ToolStripMenuItem>())
+                        foreach (var m in new[] { g }.Concat(g.DropDownItems.OfType<ToolStripMenuItem>()))
+                            regels.Add($"{m.Name}\t{(m.Enabled ? 1 : 0)}\t{m.Text}\t{m.ToolTipText}");
             }
             Schrijf("start");
             var taal = (ToolStripMenuItem)menu.Items[TaalSleutel]!;

@@ -36,10 +36,11 @@ public sealed class OnlineOphaler : IDisposable
     public bool HeeftSleutel(OnlineBron bron) =>
         !bron.VraagtSleutel || OnlineWallpaper.Sleutel(bron.Soort, _gegevensMap, _omgeving) is not null;
 
-    public static string GeenSleutelMelding(OnlineBron bron)
+    /// <summary>Melding bij een bron zonder sleutel; zonder taal Nederlands (logboek).</summary>
+    public static string GeenSleutelMelding(OnlineBron bron, string taal = Kern.Tekst.Standaard)
     {
         var variabele = bron.Soort == OnlineSoort.Unsplash ? OnlineWallpaper.UnsplashVariabele : OnlineWallpaper.PexelsVariabele;
-        return $"Bron '{bron}' overgeslagen: geen API-sleutel. Zet {variabele} of \"{bron.Soort.ToString().ToLowerInvariant()}\" in {OnlineWallpaper.SleutelBestand} in de gegevensmap.";
+        return Kern.Tekst.TIn(taal, "online.geenSleutelBron", bron, variabele, bron.Soort.ToString().ToLowerInvariant(), OnlineWallpaper.SleutelBestand);
     }
 
     /// <summary>Is er sinds de laatste poging een heel interval voorbij?</summary>

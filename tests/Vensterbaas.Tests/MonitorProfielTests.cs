@@ -200,7 +200,8 @@ public class MonitorProfielTests
     {
         var (alle, ids) = Opstelling();
         var p = new MonitorProfiel("leeg", DateTime.Now, new() { new MonitorStand("niets", "Niets", true, 1, 1, 0, 0, 0, 0, 0, true) });
-        Assert.Throws<InvalidOperationException>(() => MonitorProfielen.Bouw(p, alle, ids));
+        var fout = Assert.ThrowsAny<InvalidOperationException>(() => MonitorProfielen.Bouw(p, alle, ids));
+        Assert.Equal("fout.geenSchermAangesloten", Assert.IsType<MeldingFout>(fout).Sleutel);
     }
 
     [Fact]

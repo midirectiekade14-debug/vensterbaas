@@ -19,7 +19,9 @@ public sealed class TekstTests
         return d!.FullName;
     }
 
-    private static readonly Regex Aanroep = new(@"Tekst\.(?:T|TOf|Item)\(\s*""([^""]+)""", RegexOptions.Compiled);
+    private static readonly Regex Aanroep = new(
+        @"Tekst\.(?:T|TOf|Item)\(\s*""([^""]+)""|Tekst\.TIn\(\s*[\w.]+\s*,\s*""([^""]+)""|MeldingFout\(\s*""([^""]+)""|ScriptFout\.Maak\(\s*\w+\s*,\s*""([^""]+)""|Sleutel:\s*""([^""]+)""",
+        RegexOptions.Compiled);
 
     /// <summary>Alle letterlijke sleutels in Tekst.T/TOf/Item-aanroepen, plus {{sleutels}} uit de telefoonpagina.</summary>
     public static IEnumerable<object[]> GebruikteSleutels()
@@ -27,7 +29,7 @@ public sealed class TekstTests
         var src = Path.Combine(Repo(), "src");
         var sleutels = new SortedSet<string>(StringComparer.Ordinal);
         foreach (var f in Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories))
-            foreach (Match m in Aanroep.Matches(File.ReadAllText(f))) sleutels.Add(m.Groups[1].Value);
+            foreach (Match m in Aanroep.Matches(File.ReadAllText(f))) sleutels.Add(m.Groups.Cast<Group>().Skip(1).First(g => g.Success).Value);
         foreach (Match m in Regex.Matches(File.ReadAllText(Path.Combine(src, "Vensterbaas.App", "OpAfstandPagina.html")), @"\{\{([a-zA-Z0-9_.\-]+)\}\}"))
             sleutels.Add(m.Groups[1].Value);
         // Sleutels die als tekst in een tabel staan (bijv. ("dimmen.uit", ...)) worden door Item(sleutel) gebruikt.
@@ -62,6 +64,53 @@ public sealed class TekstTests
         }
         finally { Tekst.Zet("nl"); }
         Assert.Equal("Naar scherm 3", Tekst.FunctieNaam("naar-scherm-3", "x"));
+    }
+
+    [Fact]
+    public void KernTeksten_FunctiesWinXScriptsEnFoutenVolgenDeTaal()
+    {
+        try
+        {
+            Tekst.Zet("en");
+            var links = Functies.Zoek("links-helft")!;
+            Assert.Equal("Left half", links.Weergave);
+            Assert.Equal("Position", links.GroepWeergave);
+            Assert.Equal("Linkerhelft", links.Naam); // Nederlandse bron blijft voor het logboek
+            Assert.Equal("Move to monitor 2", Functies.Zoek("naar-scherm-2")?.Weergave ?? Tekst.FunctieNaam("naar-scherm-2", ""));
+
+            foreach (var i in Tweaks.WinXMenu.Where(i => i.Tekst != "-"))
+                foreach (var taal in Tekst.Talen) Assert.True(Tekst.Bron(taal).ContainsKey("winx." + i.Tekst), $"{taal} mist winx.{i.Tekst}");
+            Assert.Contains(Tweaks.WinXMenu, i => i.Weergave == "Task Manager");
+
+            var map = Path.Combine(Path.GetTempPath(), "vb-tekst-" + Guid.NewGuid().ToString("N"));
+            var uit = new ScriptMotor(map) { Verboden = () => true }.VoerCodeUit("1", null, "proef");
+            Assert.Contains("beheerder", uit.Melding);
+            Assert.Equal("Script proef: error: scripts have been disabled by your administrator", uit.Weergave);
+            var tijd = new ScriptUitkomst("lus", false, "x", 4, TijdOp: true, Sleutel: "script.tijdOpGestopt", Waarden: new object?[] { "2" });
+            Assert.Equal("Script lus, line 4: timed out after 2 s, stopped", tijd.Weergave);
+            Assert.Equal("Script lus, regel 4: tijd op na 2 s, gestopt", tijd.Melding);
+            Assert.Equal("Script a, line 1: compile error: CS1002", new ScriptUitkomst("a", false, "CS1002", 1, Compileerfout: true).Weergave);
+
+            var fout = new MeldingFout("fout.geenSchermAangesloten");
+            Assert.Equal("Geen enkel scherm uit het profiel is aangesloten.", fout.Message);
+            Assert.Equal("None of the monitors in the profile are connected.", MeldingFout.Van(fout));
+            Assert.Equal("gewoon", MeldingFout.Van(new IOException("gewoon")));
+
+            var stand = new MonitorStand("id", "DELL", true, 2560, 1440, 0, 0, 60, 1, 0, true);
+            Assert.Equal("DELL: 2560x1440 @ 60 Hz at (0,0) main display", stand.Weergave);
+            Assert.Contains("hoofdscherm", stand.ToString());
+
+            var bron = new OnlineBron(OnlineSoort.Pexels, "zee");
+            Assert.StartsWith("Bron '", OnlineOphaler.GeenSleutelMelding(bron));
+            Assert.StartsWith("Source '", OnlineOphaler.GeenSleutelMelding(bron, Tekst.Taal));
+            var v = new Bronvermelding("Pexels", "1", "Zee", "Jan", "https://x", "Pexels License", DateTime.Now);
+            Assert.Contains("Creator: Jan", v.Tekst);
+            Assert.Contains("License: Pexels License", v.Tekst);
+        }
+        finally { Tekst.Zet("nl"); }
+        Assert.Equal("Linkerhelft", Functies.Zoek("links-helft")!.Weergave);
+        Assert.Equal("Left half", Tekst.FunctieNaam("links-helft", "Linkerhelft", "en"));
+        Assert.Equal("Monitors", Tekst.GroepNaam("Schermen", "en"));
     }
 
     [Fact]

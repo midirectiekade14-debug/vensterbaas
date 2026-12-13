@@ -36,6 +36,9 @@ internal static partial class Program
         bool en = Tekst("na-english en", "menu.functies") == "Functions (active window)" && Tekst("na-english en", "menu.achtergrond") == "Wallpaper"
                   && Tekst("na-english en", "menu.dimmen") == "Dim monitors" && Tekst("na-english en", "menu.afsluiten") == "Exit";
         Uitslagen.Add(("taal: English via menu, menu opnieuw opgebouwd", en, Bovenste("na-english en")));
+        Uitslagen.Add(("taal: functiesubmenu in EN", Tekst("start nl", "functie.links-helft") == "Linkerhelft" && Tekst("na-english en", "functie.links-helft") == "Left half"
+                && Tekst("na-english en", "groep.Plaatsen") == "Position" && Tekst("na-english en", "functie.maximaal") == "Maximize / restore",
+            $"{Tekst("na-english en", "groep.Plaatsen")} > {Tekst("na-english en", "functie.links-helft")}, {Tekst("na-english en", "functie.maximaal")}"));
         var bewaard = File.ReadAllText(Path.Combine(map, "instellingen.json"));
         Uitslagen.Add(("taal: keuze bewaard in instellingen", bewaard.Contains("\"Taal\": \"en\""), ""));
 

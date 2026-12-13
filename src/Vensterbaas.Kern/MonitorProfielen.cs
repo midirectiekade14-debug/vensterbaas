@@ -16,6 +16,11 @@ public sealed record MonitorStand(
 {
     [JsonIgnore] public double Verversing => VerversNoemer == 0 ? 0 : (double)VerversTeller / VerversNoemer;
 
+    /// <summary>Beschrijving in de gekozen taal, voor de ballon na opslaan.</summary>
+    public string Weergave => Aan
+        ? Tekst.T("monitor.stand", Naam, Breedte, Hoogte, Verversing.ToString("0.##"), X, Y) + (Rotatie != 0 ? $" {Rotatie}°" : "") + (Hoofdscherm ? " " + Tekst.T("monitor.hoofdscherm") : "")
+        : Tekst.T("monitor.standUit", Naam);
+
     public override string ToString() =>
         Aan ? $"{Naam}: {Breedte}x{Hoogte} @ {Verversing:0.##} Hz op ({X},{Y}){(Rotatie != 0 ? $" {Rotatie}°" : "")}{(Hoofdscherm ? " hoofdscherm" : "")}"
             : $"{Naam}: uit";
@@ -102,8 +107,8 @@ public static class MonitorProfielen
             .Where(i => alle.Paden[i].targetInfo.targetAvailable != 0 && ids[i] is not null)
             .Select(i => ids[i]!.Value.Id);
         var (gekoppeld, ontbrekend) = Koppel(profiel.Schermen.Where(s => s.Aan), aanwezig);
-        foreach (var s in ontbrekend) overgeslagen.Add($"{s.Naam}: niet aangesloten");
-        if (gekoppeld.Count == 0) throw new InvalidOperationException("Geen enkel scherm uit het profiel is aangesloten.");
+        foreach (var s in ontbrekend) overgeslagen.Add(Tekst.T("monitor.nietAangesloten", s.Naam));
+        if (gekoppeld.Count == 0) throw new MeldingFout("fout.geenSchermAangesloten");
 
         // Hoofdscherm naar (0,0): alles verschuiven. Zonder aangewezen hoofdscherm het scherm dichtst bij de oorsprong.
         var hoofd = gekoppeld.FirstOrDefault(s => s.Hoofdscherm)
@@ -126,7 +131,7 @@ public static class MonitorProfielen
                 if (PadVoor(s, i) && IsActief(alle.Paden[i]) && Vrij(alle.Paden[i])) keuze = i;
             for (int i = 0; i < alle.Paden.Length && keuze < 0; i++)
                 if (PadVoor(s, i) && Vrij(alle.Paden[i])) keuze = i;
-            if (keuze < 0) { overgeslagen.Add($"{s.Naam}: geen vrije bron op de videokaart"); continue; }
+            if (keuze < 0) { overgeslagen.Add(Tekst.T("monitor.geenVrijeBron", s.Naam)); continue; }
 
             var oud = alle.Paden[keuze];
             var pad = oud;

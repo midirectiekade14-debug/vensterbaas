@@ -222,7 +222,11 @@ public sealed class TweakInstellingen
 }
 
 /// <summary>Eén regel in het eigen Win+X-menu. Lege Programma = scheidingslijn.</summary>
-public sealed record WinXItem(string Tekst, string Programma, string Argumenten = "");
+public sealed record WinXItem(string Tekst, string Programma, string Argumenten = "")
+{
+    /// <summary>Menutekst in de gekozen taal; sleutel "winx." + de Nederlandse tekst.</summary>
+    public string Weergave => Tekst == "-" ? Tekst : Vensterbaas.Kern.Tekst.TOf("winx." + Tekst, Tekst);
+}
 
 public static class Tweaks
 {

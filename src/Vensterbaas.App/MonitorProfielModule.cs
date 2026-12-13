@@ -30,12 +30,12 @@ internal static class MonitorProfielModule
         {
             var p = MonitorProfielen.Huidig(naam.Trim());
             MonitorProfielen.Bewaar(p);
-            melding(Tekst.T("monitor.opgeslagen", p.Naam) + "\n" + string.Join("\n", p.Schermen), ToolTipIcon.Info);
+            melding(Tekst.T("monitor.opgeslagen", p.Naam) + "\n" + string.Join("\n", p.Schermen.Select(s => s.Weergave)), ToolTipIcon.Info);
         }
         catch (Exception ex)
         {
             Log.Schrijf("Monitorprofiel opslaan: " + ex.Message);
-            melding(Tekst.T("monitor.opslaanMislukt", ex.Message), ToolTipIcon.Error);
+            melding(Tekst.T("monitor.opslaanMislukt", MeldingFout.Van(ex)), ToolTipIcon.Error);
         }
     }
 
@@ -88,7 +88,7 @@ internal static class MonitorProfielModule
         catch (Exception ex)
         {
             Log.Schrijf($"Monitorprofiel {naam}: {ex.Message}");
-            melding(Tekst.T("monitor.fout", naam, ex.Message), ToolTipIcon.Error);
+            melding(Tekst.T("monitor.fout", naam, MeldingFout.Van(ex)), ToolTipIcon.Error);
         }
     }
 

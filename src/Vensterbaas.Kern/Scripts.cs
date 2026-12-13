@@ -52,8 +52,8 @@ public sealed class ScriptFuncties
     /// <summary>Voert functie <paramref name="id"/> uit op <paramref name="venster"/>, of anders op het doelvenster van het script.</summary>
     public void Uitvoeren(string id, Venster? venster = null)
     {
-        var f = Kern.Functies.Zoek(id) ?? throw new InvalidOperationException($"onbekende functie '{id}'");
-        var v = venster ?? _venster ?? throw new InvalidOperationException($"geen venster voor functie '{id}'");
+        var f = Kern.Functies.Zoek(id) ?? throw new MeldingFout("fout.onbekendeFunctie", id);
+        var v = venster ?? _venster ?? throw new MeldingFout("fout.geenVensterVoorFunctie", id);
         f.Uitvoeren(v);
     }
 
@@ -62,10 +62,30 @@ public sealed class ScriptFuncties
 }
 
 /// <summary>Uitkomst van één scriptrun.</summary>
-public sealed record ScriptUitkomst(string Naam, bool Gelukt, string? Fout = null, int? Regel = null, bool TijdOp = false, bool Compileerfout = false)
+public sealed record ScriptUitkomst(string Naam, bool Gelukt, string? Fout = null, int? Regel = null, bool TijdOp = false, bool Compileerfout = false,
+    string? Sleutel = null, object?[]? Waarden = null)
 {
-    public string Melding => Gelukt ? $"Script {Naam}: klaar"
-        : $"Script {Naam}{(Regel is int r ? $", regel {r}" : "")}: {(Compileerfout ? "compileerfout: " : TijdOp ? "" : "fout: ")}{Fout}";
+    /// <summary>Nederlands, voor het logboek.</summary>
+    public string Melding => Opmaak(Tekst.Standaard);
+
+    /// <summary>In de gekozen taal, voor ballon of dialoog.</summary>
+    public string Weergave => Opmaak(Tekst.Taal);
+
+    private string Opmaak(string taal)
+    {
+        if (Gelukt) return Tekst.TIn(taal, "script.klaar", Naam);
+        var kop = Regel is int r ? Tekst.TIn(taal, "script.kopRegel", Naam, r) : Tekst.TIn(taal, "script.kop", Naam);
+        var soort = Compileerfout ? Tekst.TIn(taal, "script.compileerfout") + " " : TijdOp ? "" : Tekst.TIn(taal, "script.fout") + " ";
+        var fout = Sleutel is null ? Fout : Tekst.TIn(taal, Sleutel, Waarden ?? Array.Empty<object?>());
+        return $"{kop}: {soort}{fout}";
+    }
+}
+
+/// <summary>Uitkomst met een vertaalbare foutmelding; Fout zelf blijft Nederlands.</summary>
+internal static class ScriptFout
+{
+    public static ScriptUitkomst Maak(string naam, string sleutel, object?[] waarden, int? regel = null, bool tijdOp = false) =>
+        new(naam, false, Tekst.TIn(Tekst.Standaard, sleutel, waarden), regel, tijdOp, Sleutel: sleutel, Waarden: waarden);
 }
 
 /// <summary>
@@ -175,7 +195,7 @@ public sealed class ScriptMotor
             && !los.Contains('\n') && File.Exists(los))
             return VoerBestandUit(Path.GetFullPath(los), venster);
         if (IsScriptId(scriptOfCode))
-            return Meld(new ScriptUitkomst(scriptOfCode, false, "script niet gevonden in " + Map));
+            return Meld(ScriptFout.Maak(scriptOfCode, "script.nietGevonden", new object?[] { Map }));
         return VoerCodeUit(scriptOfCode, venster);
     }
 
@@ -199,7 +219,7 @@ public sealed class ScriptMotor
 
     private ScriptUitkomst Draai(string naam, string sleutel, string pad, DateTime stempel, string code, Venster? venster)
     {
-        if (Verboden()) return Meld(new ScriptUitkomst(naam, false, "scripts zijn uitgeschakeld door de beheerder"));
+        if (Verboden()) return Meld(ScriptFout.Maak(naam, "script.verboden", Array.Empty<object?>()));
         Gecompileerd c;
         try { c = Compileer(sleutel, pad, stempel, code); }
         catch (Exception ex) { return Meld(new ScriptUitkomst(naam, false, ex.Message, Compileerfout: true)); }
@@ -221,13 +241,15 @@ public sealed class ScriptMotor
         // Een lus stopt via ScriptBewaking; iets wat niet te annuleren is (Thread.Sleep, native wachten) laten we na een marge
         // los: de achtergrondthread houdt de app niet tegen.
         if (!draad.Join(Tijdslimiet + TimeSpan.FromSeconds(1)))
-            return Meld(new ScriptUitkomst(naam, false, $"tijd op na {Tijdslimiet.TotalSeconds:0.#} s (script reageert niet, losgelaten)", TijdOp: true));
+            return Meld(ScriptFout.Maak(naam, "script.tijdOpLos", new object?[] { Tijdslimiet.TotalSeconds.ToString("0.#") }, tijdOp: true));
         if (fout is null) return new ScriptUitkomst(naam, true);
 
         fout = Ontwikkel(fout);
         if (fout is OperationCanceledException && cts.IsCancellationRequested)
-            return Meld(new ScriptUitkomst(naam, false, $"tijd op na {Tijdslimiet.TotalSeconds:0.#} s, gestopt", RegelVan(fout, pad), TijdOp: true));
-        return Meld(new ScriptUitkomst(naam, false, $"{fout.GetType().Name}: {fout.Message}", RegelVan(fout, pad)));
+            return Meld(ScriptFout.Maak(naam, "script.tijdOpGestopt", new object?[] { Tijdslimiet.TotalSeconds.ToString("0.#") }, RegelVan(fout, pad), tijdOp: true));
+        return Meld(fout is MeldingFout mf
+            ? new ScriptUitkomst(naam, false, $"{fout.GetType().Name}: {fout.Message}", RegelVan(fout, pad), Sleutel: "script.uitzondering", Waarden: new object?[] { fout.GetType().Name, mf.Weergave })
+            : new ScriptUitkomst(naam, false, $"{fout.GetType().Name}: {fout.Message}", RegelVan(fout, pad)));
     }
 
     private Gecompileerd Compileer(string sleutel, string pad, DateTime stempel, string code)

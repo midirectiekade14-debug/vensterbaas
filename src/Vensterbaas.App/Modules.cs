@@ -143,8 +143,8 @@ internal sealed class WallpaperModule : IDisposable
         {
             if (_zonderSleutel.Add(bron.ToString())) // één keer melden, niet bij elke wissel
             {
-                var tekst = OnlineOphaler.GeenSleutelMelding(bron);
-                Log.Schrijf("Wallpaper: " + tekst);
+                Log.Schrijf("Wallpaper: " + OnlineOphaler.GeenSleutelMelding(bron));
+                var tekst = OnlineOphaler.GeenSleutelMelding(bron, Tekst.Taal);
                 // Uitgesteld: bij het opstarten bestaat het trayicoon nog niet.
                 _ui.BeginInvoke(() => _melden?.Invoke(tekst));
             }
