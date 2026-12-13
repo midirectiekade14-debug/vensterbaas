@@ -72,7 +72,7 @@ internal static partial class Program
         if (args.Length == 3 && args[0] == "--binnen")
         {
             Map = args[1]; Exe = args[2];
-            try { Proeven(); ProevenAltTab(); ProevenDimmen(); ProevenIconen(); ProefTaakbalk(); }
+            try { Proeven(); ProevenAltTab(); ProevenDimmen(); ProevenIconen(); ProefTaakbalk(); ProefSplitsen(); }
             catch (Exception ex) { Uitslagen.Add(("onverwachte fout", false, ex.ToString().Replace('\n', ' '))); }
             File.WriteAllLines(Path.Combine(args[1], "uitslag.txt"),
                 Uitslagen.Select(u => $"{(u.ok ? 1 : 0)}\t{Plat(u.naam)}\t{Plat(u.detail)}"));
