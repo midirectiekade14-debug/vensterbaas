@@ -77,7 +77,9 @@ async function ververs() {
   try {
     const s = await vraag("GET", "/api/status");
     document.getElementById("venster").textContent = s.actiefVenster ? "Venster: " + s.actiefVenster : "Geen actief venster";
-    document.getElementById("dim").className = s.dimmen ? "aan" : "";
+    const dim = document.getElementById("dim");
+    dim.className = s.dimmen ? "aan" : "";
+    dim.textContent = s.dimmen ? "Dimmen: aan" : "Dimmen: uit";
     const lijst = document.getElementById("profielen");
     if (lijst.dataset.namen !== JSON.stringify(s.profielen)) {
       lijst.dataset.namen = JSON.stringify(s.profielen);

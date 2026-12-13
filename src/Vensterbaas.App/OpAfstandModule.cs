@@ -372,27 +372,50 @@ internal sealed class OpAfstandModule : IDisposable
 internal sealed class QrVenster : Form
 {
     private readonly QrCode _qr;
-    private readonly Label _tekst;
+    private readonly string _uitleg, _url;
 
     public QrVenster(string url, string uitleg)
     {
         _qr = QrCode.Maak(url);
+        _uitleg = uitleg; _url = url;
         Text = "Vensterbaas: koppel-QR";
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
-        AutoScaleMode = AutoScaleMode.Dpi;
+        AutoScaleMode = AutoScaleMode.None; // zelf schalen naar fysieke pixels (DeviceDpi), ook bij wisselen van scherm
         BackColor = Color.White;
-        ClientSize = new Size(360, 470);
-        _tekst = new Label { Text = uitleg + "\n\n" + url, Dock = DockStyle.Bottom, Height = 110, Padding = new Padding(10, 0, 10, 0), ForeColor = Color.Black };
-        Controls.Add(_tekst);
+        ClientSize = new Size(LogicalToDeviceUnits(380), LogicalToDeviceUnits(530));
         DoubleBuffered = true;
+        ResizeRedraw = true; // ook na verschuiven naar een scherm met andere DPI
+    }
+
+    /// <summary>Hoogte van het tekstvak onder de code, in fysieke pixels.</summary>
+    private int TekstHoogte => LogicalToDeviceUnits(140);
+
+    /// <summary>Tekent het venster met een voorbeeld-URL naar een PNG zonder het te tonen.</summary>
+    public static void BewaarBeeld(string pad)
+    {
+        Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
+        using var f = new QrVenster("http://192.168.1.20:47800/koppel?code=AbCdEfGhIjKlMnOpQrStUv",
+            "Scan met de camera van je telefoon (zelfde netwerk). De code werkt één keer en 10 minuten. Windows Firewall kan om toestemming vragen.");
+        _ = f.Handle;
+        using var bmp = new Bitmap(f.Width, f.Height);
+        f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));
+        bmp.Save(pad, System.Drawing.Imaging.ImageFormat.Png);
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
         base.OnPaint(e);
-        int vak = Math.Min(ClientSize.Width, ClientSize.Height - _tekst.Height);
+        int rand = LogicalToDeviceUnits(14), urlHoogte = LogicalToDeviceUnits(36);
+        int top = ClientSize.Height - TekstHoogte;
+        using (var letter = new Font("Segoe UI", LogicalToDeviceUnits(13), GraphicsUnit.Pixel))
+            TextRenderer.DrawText(e.Graphics, _uitleg, letter, new Rectangle(rand, top, ClientSize.Width - 2 * rand, TekstHoogte - urlHoogte - rand),
+                Color.Black, TextFormatFlags.WordBreak | TextFormatFlags.Left | TextFormatFlags.Top);
+        using (var klein = new Font("Segoe UI", LogicalToDeviceUnits(11), GraphicsUnit.Pixel))
+            TextRenderer.DrawText(e.Graphics, _url, klein, new Rectangle(rand, ClientSize.Height - urlHoogte - rand, ClientSize.Width - 2 * rand, urlHoogte),
+                Color.DimGray, TextFormatFlags.WordBreak | TextFormatFlags.TextBoxControl | TextFormatFlags.Left | TextFormatFlags.Top);
+        int vak = Math.Min(ClientSize.Width, ClientSize.Height - TekstHoogte);
         int modules = _qr.Maat + 8; // stille zone van 4 modules rondom
         int m = Math.Max(1, vak / modules);
         int x0 = (ClientSize.Width - m * modules) / 2 + 4 * m, y0 = (vak - m * modules) / 2 + 4 * m;

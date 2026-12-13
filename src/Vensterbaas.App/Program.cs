@@ -21,6 +21,8 @@ internal static class Program
             return;
         }
 
+        // Alleen een afbeelding: het koppel-QR-venster onzichtbaar getekend naar een PNG (controle zonder iets te tonen).
+        if (args.Length == 2 && args[0] == "--koppel-qr-beeld") { QrVenster.BewaarBeeld(args[1]); return; }
         // Eén exemplaar per gegevensmap, zodat de proefbank naast een gewone Vensterbaas kan draaien.
         string sleutel = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes(Instellingen.Map.ToLowerInvariant())))[..16];
