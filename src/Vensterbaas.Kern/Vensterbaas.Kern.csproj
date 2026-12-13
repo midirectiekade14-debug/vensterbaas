@@ -8,4 +8,8 @@
     <RootNamespace>Vensterbaas.Kern</RootNamespace>
   </PropertyGroup>
 
+  <ItemGroup>
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="4.11.0" />
+  </ItemGroup>
+
 </Project>

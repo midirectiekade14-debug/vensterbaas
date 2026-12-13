@@ -17,6 +17,7 @@ internal sealed class TrayApp : ApplicationContext
     private readonly TriggerModule _triggers;
     private readonly MuisModule _muis;
     private readonly DimModule _dimmen;
+    private readonly ScriptModule _scripts;
     private Instellingen _inst;
 
     public TrayApp()
@@ -27,6 +28,7 @@ internal sealed class TrayApp : ApplicationContext
         _triggers = new TriggerModule(() => _inst.Triggers, () => _voorgrond.Doel());
         _muis = new MuisModule(() => _inst.Muis);
         _dimmen = new DimModule(() => _inst.Dimmen);
+        _scripts = new ScriptModule((titel, tekst) => _icoon?.ShowBalloonTip(5000, titel, tekst, ToolTipIcon.Warning));
         _sneltoetsen.Ingedrukt += VoerUit;
 
         _icoon = new NotifyIcon
@@ -61,8 +63,9 @@ internal sealed class TrayApp : ApplicationContext
 
     private void VoerUit(string functieId)
     {
-        var f = Functies.Zoek(functieId);
         var doel = _voorgrond.Doel();
+        if (_scripts.VoerUit(functieId, doel)) return;
+        var f = Functies.Zoek(functieId);
         if (f is null || doel is null) return;
         try { f.Uitvoeren(doel); }
         catch (Exception ex) { Log.Schrijf($"Functie {functieId}: {ex.Message}"); }
@@ -77,7 +80,7 @@ internal sealed class TrayApp : ApplicationContext
         var functies = new ToolStripMenuItem("Functies (actief venster)");
         var sneltoetsVan = _inst.Sneltoetsen.GroupBy(s => s.Functie, StringComparer.OrdinalIgnoreCase)
             .ToDictionary(g => g.Key, g => g.First().Toetsen, StringComparer.OrdinalIgnoreCase);
-        foreach (var groep in Functies.Alle.GroupBy(f => f.Groep))
+        foreach (var groep in Functies.AlleMetExtra.GroupBy(f => f.Groep))
         {
             var sub = new ToolStripMenuItem(groep.Key);
             foreach (var f in groep)
@@ -222,6 +225,7 @@ internal sealed class TrayApp : ApplicationContext
             _triggers.Dispose();
             _muis.Dispose();
             _dimmen.Dispose();
+            _scripts.Dispose();
         }
         base.Dispose(disposing);
     }

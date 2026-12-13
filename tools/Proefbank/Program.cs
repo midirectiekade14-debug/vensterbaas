@@ -65,6 +65,27 @@ internal static partial class Program
             Titel = new TekstVoorwaarde { Tekst = "Proef T", Hoe = TekstVergelijking.Bevat },
             Acties = { new TriggerActie { Soort = "functie", Functie = "rechts-helft" } },
         });
+        // Scripted Functions: script dat het venster op 100,100 640x480 zet, plus een kapot script en een eindeloze lus.
+        Directory.CreateDirectory(Path.Combine(map, "scripts"));
+        File.WriteAllText(Path.Combine(map, "scripts", "proef-plaats.cs"),
+            "Venster.ZetRechthoek(new Rechthoek(100, 100, 640, 480));\nLog(\"geplaatst: \" + Venster.Titel);\n");
+        File.WriteAllText(Path.Combine(map, "scripts", "proef-kapot.cs"), "Log(\"start\");\nint x = \"geen getal\";\n");
+        inst.Triggers.Add(new Trigger
+        {
+            Naam = "proef script", Gebeurtenis = TriggerGebeurtenis.VensterGemaakt,
+            Titel = new TekstVoorwaarde { Tekst = "Proef S", Hoe = TekstVergelijking.Bevat },
+            Acties = { new TriggerActie { Soort = "script", Script = "proef-plaats" } },
+        });
+        inst.Triggers.Add(new Trigger
+        {
+            Naam = "proef scriptfouten", Gebeurtenis = TriggerGebeurtenis.VensterGemaakt,
+            Titel = new TekstVoorwaarde { Tekst = "Proef K", Hoe = TekstVergelijking.Bevat },
+            Acties =
+            {
+                new TriggerActie { Soort = "script", Script = "proef-kapot" },
+                new TriggerActie { Soort = "script", Script = "int n = 0;\nwhile (true) n++;" },
+            },
+        });
         // Muisbeheer aan: de hook hangt aan het onzichtbare bureaublad en krijgt dus geen invoer van de gebruiker.
         inst.Muis = new MuisInstellingen { Wrap = true, AntiHaken = true };
         inst.Dimmen = new DimInstellingen { Stand = DimStand.AllesBehalveActief, Procent = 50 };
@@ -99,7 +120,9 @@ internal static partial class Program
             }
             CloseHandle(pi2.hThread); CloseHandle(pi2.hProcess);
             using (var binnen = Process.GetProcessById(pi2.dwProcessId))
-                if (!binnen.WaitForExit(60_000)) { binnen.Kill(); Uitslagen.Add(("proefproces", false, "tijd op")); }
+                if (!binnen.WaitForExit(120_000)) { binnen.Kill(); Uitslagen.Add(("proefproces", false, "tijd op")); }
+            try { using var app = Process.GetProcessById(appPid); Uitslagen.Add(("app draait nog na alle proeven", !app.HasExited, $"pid {appPid}")); }
+            catch (ArgumentException) { Uitslagen.Add(("app draait nog na alle proeven", false, "proces weg")); }
             var uitslagBestand = Path.Combine(map, "uitslag.txt");
             if (File.Exists(uitslagBestand))
                 foreach (var regel in File.ReadAllLines(uitslagBestand))
@@ -124,6 +147,7 @@ internal static partial class Program
         var logTekst = File.Exists(Path.Combine(map, "log.txt")) ? File.ReadAllText(Path.Combine(map, "log.txt")) : "";
         Uitslagen.Add(("muisbeheer hook gezet", logTekst.Contains("Muisbeheer aan"),
             logTekst.Split('\n').FirstOrDefault(r => r.Contains("Muisbeheer"))?.Trim() ?? "geen logregel"));
+        Uitslagen.Add(("app logt script-run via trigger", logTekst.Contains("Script proef-plaats: geplaatst: Proef S 1"), "trigger-run gelogd door de app"));
         Uitslagen.Add(("muisbeheer zonder fouten", !logTekst.Contains("muishook") && !logTekst.Contains("hook niet gezet"), ""));
 
         foreach (var (n, ok, d) in Uitslagen) Console.WriteLine($"{(ok ? "OK  " : "FOUT")} {n,-40} {d}");
@@ -216,6 +240,62 @@ internal static partial class Program
         Pomp(200);
 
         ProefTriggers();
+        ProefScripts();
+    }
+
+    private static bool WachtOp(Func<bool> klaar, int ms)
+    {
+        var sw = Stopwatch.StartNew();
+        while (sw.ElapsedMilliseconds < ms) { if (klaar()) return true; Pomp(100); }
+        return klaar();
+    }
+
+    private static string LogTekst()
+    {
+        var pad = Path.Combine(Instellingen.Map, "log.txt");
+        try
+        {
+            using var fs = new FileStream(pad, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            return new StreamReader(fs).ReadToEnd();
+        }
+        catch (IOException) { return ""; }
+    }
+
+    /// <summary>Scripted Functions: fout en eindeloze lus via trigger, daarna 'proef-plaats' via trigger en rechtstreeks.</summary>
+    private static void ProefScripts()
+    {
+        var doel = new Rechthoek(100, 100, 640, 480);
+
+        // Kapot script en eindeloze lus (trigger 'Proef K'): de app moet blijven werken.
+        var k = MaakVenster("Proef K");
+        bool foutGelogd = WachtOp(() => LogTekst().Contains("Script proef-kapot, regel 2: compileerfout"), 15000);
+        Uitslagen.Add(("script: compileerfout met regel in log", foutGelogd,
+            LogTekst().Split('\n').FirstOrDefault(r => r.Contains("proef-kapot"))?.Trim() ?? "geen logregel"));
+
+        // Via trigger: nieuw venster 'Proef S 1' -> script zet het op 100,100 640x480 (terwijl de lus nog draait).
+        var s = MaakVenster("Proef S 1");
+        var vs = new Venster(s.Handle);
+        WachtOp(() => vs.Rechthoek == doel, 15000);
+        Check("script via trigger: 100,100 640x480", doel, vs.Rechthoek);
+
+        // Rechtstreeks: dezelfde functie "script:proef-plaats" uit de bibliotheek, zoals menu en sneltoets hem aanroepen.
+        var r = MaakVenster("Proef R");
+        var vr = new Venster(r.Handle);
+        Scripts.Koppel(ScriptMotor.Standaard);
+        var f = Functies.Zoek("script:proef-plaats");
+        Uitslagen.Add(("script als functie gevonden", f is not null && f.Groep == "Scripts", f?.Id ?? "niet gevonden"));
+        var voor = vr.Rechthoek;
+        f?.Uitvoeren(vr);
+        WachtOp(() => vr.Rechthoek == doel, 15000);
+        Uitslagen.Add(("script rechtstreeks: 100,100 640x480", vr.Rechthoek == doel && voor != doel, $"voor {voor}, na {vr.Rechthoek}"));
+
+        // De eindeloze lus moet na de tijdslimiet (10 s) gestopt zijn.
+        bool tijdOp = WachtOp(() => LogTekst().Contains("Script inline, regel 2: tijd op na 10 s, gestopt"), 20000);
+        Uitslagen.Add(("script: eindeloze lus gestopt", tijdOp,
+            LogTekst().Split('\n').FirstOrDefault(x => x.Contains("tijd op"))?.Trim() ?? "geen logregel"));
+
+        k.Close(); s.Close(); r.Close();
+        Pomp(200);
     }
 
     /// <summary>Trigger "venster gemaakt, titel bevat 'Proef T' -> rechts-helft" uit de instellingen van de proefbank.</summary>
