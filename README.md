@@ -45,6 +45,10 @@ Proef zonder iets te veranderen (alleen uitlezen en `SDC_VALIDATE`), te draaien 
 tools\Proefbank\bin\Release\net8.0-windows\Proefbank.exe --monitorproef [uitslag.txt]
 ```
 
+## Alt+Tab-wisselaar (fase 3)
+Traymenu *Alt+Tab-wisselaar* (standaard uit). Aan: Alt+Tab en Alt+Shift+Tab openen een eigen wisselaar; Alt loslaten kiest, Esc annuleert. Standen in `instellingen.json` onder `AltTab.Stand`: `DitScherm` (alleen vensters van het huidige scherm), `AlleVensters`, `AlleSchermenEigen` (op elk scherm een wisselaar met de eigen vensters), `AlleSchermenAlles`. `AltTab.SchermVan`: `ActiefVenster` of `Muis`.
+De toetsenbordhook slikt alleen Tab en Esc, nooit Alt; faalt de hook, dan werkt Windows' eigen Alt+Tab. Proefroute zonder toetsen: bericht `Vensterbaas.AltTab.Proef` (wParam 0 open, 1 volgende, 2 vorige, 3 kies, 4 annuleer) aan het venster "Vensterbaas Alt+Tab ontvanger".
+
 ## Bouwen en testen
 ```powershell
 dotnet build -c Release
