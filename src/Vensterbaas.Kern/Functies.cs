@@ -7,7 +7,35 @@ public static class Functies
 {
     public static IReadOnlyList<Functie> Alle { get; } = Bouw();
 
-    public static Functie? Zoek(string id) => Alle.FirstOrDefault(f => string.Equals(f.Id, id, StringComparison.OrdinalIgnoreCase));
+    private static readonly List<(Func<IEnumerable<Functie>> Lijst, Func<string, Functie?> Zoek)> Bronnen = new();
+
+    /// <summary>Extra functiebron (zoals de scripts in de gegevensmap), naast de ingebouwde functies.</summary>
+    public static void RegistreerBron(Func<IEnumerable<Functie>> lijst, Func<string, Functie?> zoek)
+    {
+        lock (Bronnen) Bronnen.Add((lijst, zoek));
+    }
+
+    /// <summary>Ingebouwde functies plus alles uit de geregistreerde bronnen (voor het menu).</summary>
+    public static IEnumerable<Functie> AlleMetExtra
+    {
+        get
+        {
+            List<(Func<IEnumerable<Functie>> Lijst, Func<string, Functie?> Zoek)> b;
+            lock (Bronnen) b = Bronnen.ToList();
+            return Alle.Concat(b.SelectMany(x => x.Lijst())).ToList();
+        }
+    }
+
+    public static Functie? Zoek(string id)
+    {
+        var f = Alle.FirstOrDefault(f => string.Equals(f.Id, id, StringComparison.OrdinalIgnoreCase));
+        if (f is not null) return f;
+        List<(Func<IEnumerable<Functie>> Lijst, Func<string, Functie?> Zoek)> b;
+        lock (Bronnen) b = Bronnen.ToList();
+        foreach (var bron in b)
+            if (bron.Zoek(id) is { } extra) return extra;
+        return null;
+    }
 
     private static List<Functie> Bouw()
     {
