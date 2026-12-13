@@ -224,7 +224,7 @@ internal sealed class BalkVenster : Form
 
     public void KlokTik()
     {
-        var nu = Inst.ToonKlok ? DateTime.Now.ToString("HH:mm") + "\n" + DateTime.Now.ToString("d-M-yyyy") : "";
+        var nu = Inst.ToonKlok ? DateTime.Now.ToString("HH:mm") + "\n" + DateTime.Now.ToString(Tekst.T("taakbalk.datumnotatie")) : "";
         if (nu == _klokTekst) return;
         _klokTekst = nu;
         Invalidate();

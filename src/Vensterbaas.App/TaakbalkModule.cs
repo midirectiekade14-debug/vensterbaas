@@ -199,7 +199,7 @@ internal sealed class TaakbalkModule : IDisposable
         {
             var f = Functies.Zoek(id);
             if (f is null) continue;
-            var item = new ToolStripMenuItem(f.Naam, null, (_, _) =>
+            var item = new ToolStripMenuItem(Tekst.FunctieNaam(f.Id, f.Naam), null, (_, _) =>
             {
                 try { f.Uitvoeren(v); } catch (Exception ex) { Log.Schrijf($"Taakbalk {id}: {ex.Message}"); }
                 Plan();
@@ -208,7 +208,7 @@ internal sealed class TaakbalkModule : IDisposable
             menu.Items.Add(item);
         }
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add("Sluiten", null, (_, _) => PostMessage(v.Handle, WM_CLOSE, IntPtr.Zero, IntPtr.Zero));
+        menu.Items.Add(Tekst.T("taakbalk.sluiten"), null, (_, _) => PostMessage(v.Handle, WM_CLOSE, IntPtr.Zero, IntPtr.Zero));
         menu.Closed += (_, _) => BeginInvokeVeilig(knop, menu.Dispose);
         menu.Show(Cursor.Position);
     }

@@ -12,4 +12,9 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Scripting" Version="4.11.0" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Teksten per taal, ingebakken in de dll (werkt ook in de single-file publish). -->
+    <EmbeddedResource Include="Talen\*.json" LogicalName="Vensterbaas.Kern.Talen.%(Filename).json" />
+  </ItemGroup>
+
 </Project>

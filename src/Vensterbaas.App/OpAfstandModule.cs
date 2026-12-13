@@ -56,7 +56,7 @@ internal sealed class OpAfstandModule : IDisposable
         if (!inst.PoortGeldig)
         {
             Log.Schrijf($"Op afstand: poort {inst.Poort} ongeldig (moet {RemoteInstellingen.MinPoort}-65535 zijn)");
-            _melding($"Bediening op afstand: poort {inst.Poort} is ongeldig (gebruik {RemoteInstellingen.MinPoort}-65535).", ToolTipIcon.Warning);
+            _melding(Tekst.T("afstand.poortOngeldig", inst.Poort, RemoteInstellingen.MinPoort), ToolTipIcon.Warning);
             return;
         }
         _token ??= OpAfstandToken.LaadOfMaak();
@@ -74,7 +74,7 @@ internal sealed class OpAfstandModule : IDisposable
         catch (Exception ex)
         {
             Log.Schrijf("Op afstand starten mislukt: " + ex.Message);
-            _melding("Bediening op afstand kon niet starten: " + ex.Message, ToolTipIcon.Warning);
+            _melding(Tekst.T("afstand.startMislukt", ex.Message), ToolTipIcon.Warning);
             Stop();
         }
     }
@@ -109,11 +109,11 @@ internal sealed class OpAfstandModule : IDisposable
         try
         {
             var (methode, doel, headers, rest) = await LeesKop(stroom, tk);
-            if (methode is null) { await Antwoord(stroom, 400, "text/plain", "Ongeldige aanvraag", tk); return; }
+            if (methode is null) { await Antwoord(stroom, 400, "text/plain", Tekst.T("afstand.ongeldig"), tk); return; }
             pad = doel!;
             if (headers.TryGetValue("Content-Length", out var cl) && int.TryParse(cl, out int lengte) && lengte > 0)
             {
-                if (lengte > 4096) { await Antwoord(stroom, 413, "text/plain", "Te groot", tk); return; }
+                if (lengte > 4096) { await Antwoord(stroom, 413, "text/plain", Tekst.T("afstand.teGroot"), tk); return; }
                 var buf = new byte[lengte - Math.Min(lengte, rest)];
                 for (int gelezen = 0; gelezen < buf.Length;)
                 {
@@ -126,7 +126,7 @@ internal sealed class OpAfstandModule : IDisposable
             var besluit = _poort.Beoordeel(new OpAfstandAanvraag(methode, doel!, headers, afzender), DateTime.UtcNow,
                 id => Functies.Zoek(id) is not null,
                 naam => Profielen.Namen().Contains(naam, StringComparer.OrdinalIgnoreCase));
-            await Uitvoeren(stroom, besluit, doel!, tk);
+            await Uitvoeren(stroom, besluit, doel!, headers, tk);
             Log.Schrijf($"Op afstand: {methode} {Zonder(doel!)} -> {(besluit.Status == 0 ? 200 : besluit.Status)}");
         }
         catch (Exception ex) when (ex is OperationCanceledException or IOException or SocketException)
@@ -164,7 +164,7 @@ internal sealed class OpAfstandModule : IDisposable
         return (eerste[0], eerste[1], headers, lengte - einde - 4);
     }
 
-    private async Task Uitvoeren(NetworkStream s, OpAfstandBesluit b, string pad, CancellationToken tk)
+    private async Task Uitvoeren(NetworkStream s, OpAfstandBesluit b, string pad, IReadOnlyDictionary<string, string> headers, CancellationToken tk)
     {
         switch (b.Status)
         {
@@ -173,13 +173,13 @@ internal sealed class OpAfstandModule : IDisposable
                     $"Location: {b.Doorsturen}\r\nSet-Cookie: {OpAfstandPoort.CookieNaam}={b.ZetCookie}; HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000\r\n");
                 return;
             case 401:
-                await Antwoord(s, 401, "text/plain; charset=utf-8", "Niet gekoppeld: kies in Vensterbaas (traymenu) 'Bediening op afstand' > 'Koppel-QR tonen' en scan de code.", tk);
+                await Antwoord(s, 401, "text/plain; charset=utf-8", Tekst.T("afstand.nietGekoppeld"), tk);
                 return;
             case 429:
-                await Antwoord(s, 429, "text/plain; charset=utf-8", "Te veel mislukte pogingen; probeer het over een paar minuten opnieuw.", tk, "Retry-After: 300\r\n");
+                await Antwoord(s, 429, "text/plain; charset=utf-8", Tekst.T("afstand.teVeel"), tk, "Retry-After: 300\r\n");
                 return;
             case not 0:
-                await Antwoord(s, b.Status, "text/plain; charset=utf-8", b.Status switch { 404 => "Onbekende actie", 405 => "Methode niet toegestaan", 403 => "Geweigerd", _ => "Fout" }, tk);
+                await Antwoord(s, b.Status, "text/plain; charset=utf-8", b.Status switch { 404 => Tekst.T("afstand.onbekend"), 405 => Tekst.T("afstand.methode"), 403 => Tekst.T("afstand.geweigerd"), _ => Tekst.T("pagina.fout") }, tk);
                 return;
         }
 
@@ -195,7 +195,7 @@ internal sealed class OpAfstandModule : IDisposable
             OpAfstandActie.MonitorDim => await OpUi(() => Dim(OpAfstandRouter.Query(pad).GetValueOrDefault("aan")), tk),
             _ => null,
         };
-        if (r.Actie == OpAfstandActie.Pagina) await Antwoord(s, 200, "text/html; charset=utf-8", Pagina(), tk);
+        if (r.Actie == OpAfstandActie.Pagina) await Antwoord(s, 200, "text/html; charset=utf-8", Pagina(Tekst.PaginaTaal(OpAfstandRouter.Query(pad).GetValueOrDefault("taal"), headers.GetValueOrDefault("Accept-Language"))), tk);
         else await Antwoord(s, 200, "application/json; charset=utf-8", JsonSerializer.Serialize(uitslag, JsonOpties), tk);
     }
 
@@ -261,12 +261,16 @@ internal sealed class OpAfstandModule : IDisposable
     }
 
     private static string? _pagina;
-    private static string Pagina()
+    /// <summary>De telefoonpagina met de teksten ({{pagina.*}}) ingevuld in de gevraagde taal.</summary>
+    private static string Pagina(string taal)
     {
-        if (_pagina is not null) return _pagina;
-        using var s = typeof(OpAfstandModule).Assembly.GetManifestResourceStream("Vensterbaas.OpAfstandPagina.html")!;
-        using var r = new StreamReader(s, Encoding.UTF8);
-        return _pagina = r.ReadToEnd();
+        if (_pagina is null)
+        {
+            using var s = typeof(OpAfstandModule).Assembly.GetManifestResourceStream("Vensterbaas.OpAfstandPagina.html")!;
+            using var r = new StreamReader(s, Encoding.UTF8);
+            _pagina = r.ReadToEnd();
+        }
+        return Tekst.VulIn(_pagina, taal);
     }
 
     private static async Task Antwoord(NetworkStream s, int status, string soort, string tekst, CancellationToken tk, string extra = "")
@@ -291,47 +295,45 @@ internal sealed class OpAfstandModule : IDisposable
     public ToolStripMenuItem Menu()
     {
         var inst = _instellingen();
-        var menu = new ToolStripMenuItem("Bediening op afstand");
-        menu.DropDownItems.Add(new ToolStripMenuItem("Aan", null, (_, _) =>
+        var menu = Tekst.Item(MenuSleutels.OpAfstand);
+        menu.DropDownItems.Add(new ToolStripMenuItem(Tekst.T("afstand.aan"), null, (_, _) =>
         {
             inst.Aan = !inst.Aan; _bewaar(); Herlaad();
         }) { Checked = inst.Aan });
-        menu.DropDownItems.Add(new ToolStripMenuItem("Bereikbaar via het netwerk (LAN)…", null, (_, _) =>
+        menu.DropDownItems.Add(new ToolStripMenuItem(Tekst.T("afstand.lan"), null, (_, _) =>
         {
             if (!inst.LanToestaan)
             {
                 var ok = MessageBox.Show(
-                    $"Vensterbaas gaat dan luisteren op poort {inst.Poort} van alle netwerkadressen, zodat een telefoon in hetzelfde netwerk " +
-                    "kan bedienen (alleen met het token uit de koppel-QR).\n\nWindows Firewall kan daarbij om toestemming vragen; " +
-                    "Vensterbaas wijzigt zelf geen firewallregels.\n\nDoorgaan?",
-                    "Bediening op afstand", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
+                    Tekst.T("afstand.lanVraag", inst.Poort),
+                    Tekst.T("afstand.titel"), MessageBoxButtons.YesNo, MessageBoxIcon.Question);
                 if (ok != DialogResult.Yes) return;
             }
             inst.LanToestaan = !inst.LanToestaan; _bewaar(); Herlaad();
         }) { Checked = inst.LanToestaan });
-        menu.DropDownItems.Add(new ToolStripMenuItem("Koppel-QR tonen…", null, (_, _) => ToonQr()) { Enabled = inst.Aan });
-        menu.DropDownItems.Add("Token vernieuwen", null, (_, _) =>
+        menu.DropDownItems.Add(new ToolStripMenuItem(Tekst.T("afstand.qrTonen"), null, (_, _) => ToonQr()) { Enabled = inst.Aan });
+        menu.DropDownItems.Add(Tekst.T("afstand.tokenVernieuwen"), null, (_, _) =>
         {
             _token = OpAfstandToken.Vernieuw();
             _koppel.WisAlles();
             Log.Schrijf("Op afstand: token vernieuwd");
-            _melding("Nieuw token gemaakt: gekoppelde telefoons moeten opnieuw de koppel-QR scannen.", ToolTipIcon.Info);
+            _melding(Tekst.T("afstand.nieuwToken"), ToolTipIcon.Info);
         });
         menu.DropDownItems.Add(new ToolStripSeparator());
-        string stand = !inst.Aan ? "uit" : Poort is { } p ? $"poort {p}, {(inst.LanToestaan ? "via het netwerk" : "alleen deze pc")}" : "niet gestart";
-        menu.DropDownItems.Add(new ToolStripMenuItem("Stand: " + stand) { Enabled = false });
+        string stand = !inst.Aan ? Tekst.T("afstand.standUit") : Poort is { } p ? Tekst.T(inst.LanToestaan ? "afstand.standLan" : "afstand.standPc", p) : Tekst.T("afstand.standNiet");
+        menu.DropDownItems.Add(new ToolStripMenuItem(Tekst.T("afstand.stand", stand)) { Enabled = false });
         return menu;
     }
 
     private void ToonQr()
     {
         var inst = _instellingen();
-        if (Poort is not { } poort) { _melding("Bediening op afstand staat niet aan.", ToolTipIcon.Warning); return; }
+        if (Poort is not { } poort) { _melding(Tekst.T("afstand.staatUit"), ToolTipIcon.Warning); return; }
         string host = inst.LanToestaan ? LanAdres() ?? "127.0.0.1" : "127.0.0.1";
         string url = $"http://{host}:{poort}/koppel?code={_koppel.Maak(DateTime.UtcNow)}";
         string uitleg = inst.LanToestaan
-            ? "Scan met de camera van je telefoon (zelfde netwerk). De code werkt één keer en 10 minuten. Windows Firewall kan om toestemming vragen."
-            : "Alleen bereikbaar op deze pc (127.0.0.1). Zet 'Bereikbaar via het netwerk (LAN)' aan om met een telefoon te koppelen.";
+            ? Tekst.T("afstand.qrUitleg")
+            : Tekst.T("afstand.qrAlleenPc");
         _qr?.Close();
         _qr = new QrVenster(url, uitleg);
         _qr.FormClosed += (_, _) => _qr = null;
@@ -378,7 +380,7 @@ internal sealed class QrVenster : Form
     {
         _qr = QrCode.Maak(url);
         _uitleg = uitleg; _url = url;
-        Text = "Vensterbaas: koppel-QR";
+        Text = Tekst.T("afstand.qrTitel");
         FormBorderStyle = FormBorderStyle.FixedDialog;
         MaximizeBox = MinimizeBox = false;
         StartPosition = FormStartPosition.CenterScreen;
@@ -397,7 +399,7 @@ internal sealed class QrVenster : Form
     {
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         using var f = new QrVenster("http://192.168.1.20:47800/koppel?code=AbCdEfGhIjKlMnOpQrStUv",
-            "Scan met de camera van je telefoon (zelfde netwerk). De code werkt één keer en 10 minuten. Windows Firewall kan om toestemming vragen.");
+            Tekst.T("afstand.qrUitleg"));
         _ = f.Handle;
         using var bmp = new Bitmap(f.Width, f.Height);
         f.DrawToBitmap(bmp, new Rectangle(0, 0, f.Width, f.Height));

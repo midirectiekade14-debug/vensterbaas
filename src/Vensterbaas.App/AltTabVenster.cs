@@ -95,7 +95,7 @@ internal sealed class AltTabVenster : Form
         var items = _paneel.Items;
         if (items.Count == 0)
         {
-            TextRenderer.DrawText(g, "Geen vensters op dit scherm", _letter, ClientRectangle, Color.FromArgb(170, 170, 180),
+            TextRenderer.DrawText(g, Vensterbaas.Kern.Tekst.T("alttab.geenVensters"), _letter, ClientRectangle, Color.FromArgb(170, 170, 180),
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             return;
         }

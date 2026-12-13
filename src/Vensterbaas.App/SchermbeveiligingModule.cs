@@ -183,24 +183,24 @@ internal sealed class SchermbeveiligingModule : IDisposable
     public ToolStripMenuItem Menu(Action bewaar)
     {
         var inst = _instellingen();
-        var menu = new ToolStripMenuItem("Schermbeveiliging");
-        menu.DropDownItems.Add("Nu starten", null, (_, _) => Start("handmatig"));
-        menu.DropDownItems.Add(new ToolStripMenuItem($"Aan na {inst.Minuten} min zonder invoer", null, (_, _) => { inst.Aan = !inst.Aan; bewaar(); }) { Checked = inst.Aan });
-        var wacht = new ToolStripMenuItem("Wachttijd");
+        var menu = Tekst.Item(MenuSleutels.Schermbeveiliging);
+        menu.DropDownItems.Add(Tekst.Item(MenuSleutels.SchermbeveiligingNu, (_, _) => Start("handmatig")));
+        menu.DropDownItems.Add(Tekst.Item("schermbeveiliging.aanNa", (_, _) => { inst.Aan = !inst.Aan; bewaar(); }, inst.Minuten).Vink(inst.Aan));
+        var wacht = Tekst.Item("schermbeveiliging.wachttijd");
         foreach (int m in new[] { 1, 2, 5, 10, 15, 20, 30, 45, 60 })
-            wacht.DropDownItems.Add(new ToolStripMenuItem($"{m} min", null, (_, _) => { inst.Minuten = m; bewaar(); }) { Checked = inst.Minuten == m });
+            wacht.DropDownItems.Add(Tekst.Item("schermbeveiliging.minuten", (_, _) => { inst.Minuten = m; bewaar(); }, m).Vink(inst.Minuten == m));
         menu.DropDownItems.Add(wacht);
         menu.DropDownItems.Add(new ToolStripSeparator());
-        menu.DropDownItems.Add(new ToolStripMenuItem("Gespreid over alle schermen", null, (_, _) => { inst.Modus = SchermbeveiligingModus.Gespreid; bewaar(); })
-            { Checked = inst.Modus == SchermbeveiligingModus.Gespreid });
-        menu.DropDownItems.Add(new ToolStripMenuItem("Per scherm een eigen bron", null, (_, _) => { inst.Modus = SchermbeveiligingModus.PerScherm; bewaar(); })
-            { Checked = inst.Modus == SchermbeveiligingModus.PerScherm });
+        menu.DropDownItems.Add(Tekst.Item("schermbeveiliging.gespreid", (_, _) => { inst.Modus = SchermbeveiligingModus.Gespreid; bewaar(); })
+            .Vink(inst.Modus == SchermbeveiligingModus.Gespreid));
+        menu.DropDownItems.Add(Tekst.Item("schermbeveiliging.perScherm", (_, _) => { inst.Modus = SchermbeveiligingModus.PerScherm; bewaar(); })
+            .Vink(inst.Modus == SchermbeveiligingModus.PerScherm));
         var scrs = Schermbeveiliging.ScrBestanden(Environment.SystemDirectory);
-        menu.DropDownItems.Add(BronMenu("Bron (gespreid en standaard)", inst.Bron, b => { inst.Bron = b; bewaar(); }, scrs));
+        menu.DropDownItems.Add(BronMenu(Tekst.T("schermbeveiliging.bron"), inst.Bron, b => { inst.Bron = b; bewaar(); }, scrs));
         foreach (var s in Scherm.Alle())
         {
             var regel = inst.Schermen.LastOrDefault(r => r.Scherm == s.Nummer);
-            menu.DropDownItems.Add(BronMenu($"Scherm {s.Nummer} ({s.Grenzen.Breedte}x{s.Grenzen.Hoogte})", regel?.Bron ?? inst.Bron, b =>
+            menu.DropDownItems.Add(BronMenu(Tekst.T("schermbeveiliging.bronScherm", s.Nummer, s.Grenzen.Breedte, s.Grenzen.Hoogte), regel?.Bron ?? inst.Bron, b =>
             {
                 if (regel is null) inst.Schermen.Add(new SchermbeveiligingScherm { Scherm = s.Nummer, Bron = b });
                 else regel.Bron = b;
@@ -214,10 +214,10 @@ internal sealed class SchermbeveiligingModule : IDisposable
     {
         var h = SchermbeveiligingBron.Lees(huidig);
         var sub = new ToolStripMenuItem(titel);
-        sub.DropDownItems.Add(new ToolStripMenuItem("Zwart", null, (_, _) => zet("zwart")) { Checked = h.Soort == BronSoort.Zwart });
-        sub.DropDownItems.Add(new ToolStripMenuItem("Diashow uit map…", null, (_, _) =>
+        sub.DropDownItems.Add(Tekst.Item("schermbeveiliging.zwart", (_, _) => zet("zwart")).Vink(h.Soort == BronSoort.Zwart));
+        sub.DropDownItems.Add(new ToolStripMenuItem(Tekst.T("schermbeveiliging.diashow"), null, (_, _) =>
         {
-            using var dlg = new FolderBrowserDialog { Description = "Map met afbeeldingen voor de diashow" };
+            using var dlg = new FolderBrowserDialog { Description = Tekst.T("schermbeveiliging.diashowMap") };
             if (dlg.ShowDialog() == DialogResult.OK) zet(new SchermbeveiligingBron(BronSoort.Diashow, dlg.SelectedPath).AlsTekst());
         }) { Checked = h.Soort == BronSoort.Diashow, ToolTipText = h.Soort == BronSoort.Diashow ? h.Pad : null });
         if (scrs.Count > 0) sub.DropDownItems.Add(new ToolStripSeparator());

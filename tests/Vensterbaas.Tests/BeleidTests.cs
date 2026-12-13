@@ -5,6 +5,7 @@ using Xunit;
 
 namespace Vensterbaas.Tests;
 
+[Collection("Taal")]
 public sealed class BeleidTests : IDisposable
 {
     private sealed class NepRegister : IBeleidRegister
@@ -101,34 +102,34 @@ public sealed class BeleidTests : IDisposable
         i.Snappen.Aan = false;
         i.Bewaar(Pad);
         Assert.Equal(voor, File.ReadAllText(Pad));
-        foreach (var t in new[] { "Window snapping", "Muisbeheer", "Schermen dimmen", "Titelbalkknoppen", "Alt+Tab-wisselaar",
-                     "Taakbalk per scherm", "Diashow aan", "Kies map voor scherm 1 (1x1)…", "Instellingen openen (JSON)" })
+        foreach (var t in new[] { MenuSleutels.Snappen, MenuSleutels.Muisbeheer, MenuSleutels.Dimmen, MenuSleutels.Titelbalk, MenuSleutels.AltTab,
+                     MenuSleutels.Taakbalk, MenuSleutels.Diashow, MenuSleutels.KiesMap, MenuSleutels.InstellingenOpenen, MenuSleutels.Splitsen })
         {
             Assert.True(i.Beleid.Vast(t), t);
             Assert.False(Beleid.Geen.Vast(t), t);
         }
-        Assert.False(i.Beleid.Vast("Instellingen herladen"));
+        Assert.False(i.Beleid.Vast("menu.instellingenHerladen"));
     }
 
     [Fact]
     public void WallpaperMap_LegtOokOnlineBronVast()
     {
         var i = Instellingen.Laad(Pad, new NepRegister().Cu("WallpaperMap", "x"));
-        Assert.True(i.Beleid.Vast("Online bron voor scherm 2…"));
-        Assert.False(Beleid.Geen.Vast("Online bron voor scherm 2…"));
+        Assert.True(i.Beleid.Vast(MenuSleutels.OnlineBron));
+        Assert.False(Beleid.Geen.Vast(MenuSleutels.OnlineBron));
     }
 
     [Fact]
     public void Tweaks_UitEnVergrendelen_LeggenTweakmenusVast()
     {
         var uit = Beleid.Lees(new NepRegister().Lm("UitTweaks", 1));
-        Assert.True(uit.Vast("Windows-tweaks"));
-        Assert.False(uit.Vast("Vergrendelscherm"));
+        Assert.True(uit.Vast(MenuSleutels.Tweaks));
+        Assert.False(uit.Vast(MenuSleutels.Vergrendelscherm));
         var slot = Beleid.Lees(new NepRegister().Cu(Beleid.VergrendelenWaarde, 1));
-        Assert.True(slot.Vast("Windows-tweaks"));
-        Assert.True(slot.Vast("Vergrendelscherm"));
-        Assert.True(slot.Vast("Scherm splitsen"));
-        Assert.True(slot.Vast("Bediening op afstand"));
+        Assert.True(slot.Vast(MenuSleutels.Tweaks));
+        Assert.True(slot.Vast(MenuSleutels.Vergrendelscherm));
+        Assert.True(slot.Vast(MenuSleutels.Splitsen));
+        Assert.True(slot.Vast(MenuSleutels.OpAfstand));
     }
 
     [Theory]
@@ -138,7 +139,7 @@ public sealed class BeleidTests : IDisposable
     {
         var beleid = Beleid.Lees(new NepRegister().Lm(waarde, 1));
         Assert.True(beleid.ScriptsGeblokkeerd);
-        Assert.True(beleid.Vast("Scripts"));
+        Assert.True(beleid.Vast(MenuSleutels.Scripts));
         var motor = new ScriptMotor(_map) { Verboden = () => beleid.ScriptsGeblokkeerd };
         var uit = motor.VoerCodeUit("1", null);
         Assert.False(uit.Gelukt);
@@ -146,49 +147,55 @@ public sealed class BeleidTests : IDisposable
         Assert.Equal(0, motor.AantalCompilaties);
     }
 
-    [Fact]
-    public void Menu_VastgelegdIsGrijsMetTooltip_NuStartenBlijft()
+    /// <summary>Grijs maken gaat op de tekstsleutel (Name): in het Engels moet precies hetzelfde grijs worden als in het Nederlands.</summary>
+    [Theory]
+    [InlineData("nl", "Vastgelegd door beheerder")]
+    [InlineData("en", "Set by your administrator")]
+    public void Menu_VastgelegdIsGrijsMetTooltip_NuStartenBlijft(string taal, string tooltip)
     {
-        using var menu = new System.Windows.Forms.ContextMenuStrip();
-        System.Windows.Forms.ToolStripMenuItem Item(System.Windows.Forms.ToolStripItemCollection bij, string tekst)
+        Tekst.Zet(taal);
+        try
         {
-            var item = new System.Windows.Forms.ToolStripMenuItem(tekst);
-            bij.Add(item);
-            return item;
+            using var menu = new System.Windows.Forms.ContextMenuStrip();
+            System.Windows.Forms.ToolStripMenuItem Item(System.Windows.Forms.ToolStripItemCollection bij, string sleutel, params object[] w)
+            {
+                var item = Tekst.Item(sleutel, null, w);
+                bij.Add(item);
+                return item;
+            }
+            var snappen = Item(menu.Items, MenuSleutels.Snappen);
+            var splitsen = Item(menu.Items, MenuSleutels.Splitsen, 1);
+            var beveiliging = Item(menu.Items, MenuSleutels.Schermbeveiliging);
+            var nu = Item(beveiliging.DropDownItems, MenuSleutels.SchermbeveiligingNu);
+            var aan = Item(beveiliging.DropDownItems, "schermbeveiliging.aanNa", 10);
+            var herladen = Item(menu.Items, "menu.instellingenHerladen");
+            var functie = Item(Item(Item(menu.Items, "menu.functies").DropDownItems, "groep.Schermbeveiliging").DropDownItems, "functie.schermbeveiliging-starten");
+
+            BeleidMenu.Pas(menu.Items, Beleid.Lees(new NepRegister().Lm(Beleid.VergrendelenWaarde, 1)));
+
+            Assert.All(new[] { snappen, splitsen, aan }, i => { Assert.False(i.Enabled, i.Text); Assert.Equal(tooltip, i.ToolTipText); });
+            Assert.All(new[] { beveiliging, nu, herladen, functie }, i => Assert.True(i.Enabled, i.Text));
+            if (taal == "en") Assert.Equal("Window snapping", snappen.Text);
+            if (taal == "en") Assert.Equal("Screen saver", beveiliging.Text);
         }
-        var snappen = Item(menu.Items, "Window snapping");
-        var beveiliging = Item(menu.Items, "Schermbeveiliging");
-        var nu = Item(beveiliging.DropDownItems, "Nu starten");
-        var aan = Item(beveiliging.DropDownItems, "Aan na 10 min zonder invoer");
-        var herladen = Item(menu.Items, "Instellingen herladen");
-        var functie = Item(Item(Item(menu.Items, "Functies (actief venster)").DropDownItems, "Schermbeveiliging").DropDownItems, "Schermbeveiliging nu starten");
-
-        BeleidMenu.Pas(menu.Items, Beleid.Lees(new NepRegister().Lm(Beleid.VergrendelenWaarde, 1)));
-
-        Assert.All(new[] { snappen, aan }, i => { Assert.False(i.Enabled); Assert.Equal("Vastgelegd door beheerder", i.ToolTipText); });
-        Assert.All(new[] { beveiliging, nu, herladen, functie }, i => Assert.True(i.Enabled, i.Text));
+        finally { Tekst.Zet("nl"); }
     }
 
-    /// <summary>Grijs maken gaat op menutekst: hernoemt iemand een item, dan moet dat hier opvallen.</summary>
-    [Theory]
-    [InlineData("\"Window snapping\"")]
-    [InlineData("\"Muisbeheer\"")]
-    [InlineData("\"Schermen dimmen\"")]
-    [InlineData("\"Titelbalkknoppen\"")]
-    [InlineData("\"Alt+Tab-wisselaar\"")]
-    [InlineData("\"Taakbalk per scherm\"")]
-    [InlineData("\"Schermbeveiliging\"")]
-    [InlineData("\"Diashow aan\"")]
-    [InlineData("\"Instellingen openen (JSON)\"")]
-    [InlineData("\"Scripts\"")]
-    [InlineData("\"Nu starten\"")]
-    [InlineData("$\"Kies map voor scherm ")]
-    public void MenuTekst_BestaatInDeApp(string tekst)
+    /// <summary>Elke sleutel waar Beleid naar kijkt, wordt in de app echt als menu-item gebruikt.</summary>
+    [Fact]
+    public void MenuSleutel_WordtGebruiktInDeApp()
     {
-        var src = Path.Combine(Beleidmap(), "..", "src");
-        var code = Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories)
-            .Where(f => !Path.GetFileName(f).StartsWith("Beleid", StringComparison.Ordinal)).Select(File.ReadAllText);
-        Assert.Contains(code, c => c.Contains(tekst, StringComparison.Ordinal));
+        var src = Path.Combine(Beleidmap(), "..", "src", "Vensterbaas.App");
+        var code = string.Concat(Directory.EnumerateFiles(src, "*.cs", SearchOption.AllDirectories).Select(File.ReadAllText));
+        foreach (var veld in typeof(MenuSleutels).GetFields())
+        {
+            var sleutel = (string)veld.GetValue(null)!;
+            bool gebruikt = code.Contains("MenuSleutels." + veld.Name, StringComparison.Ordinal) ||
+                            (sleutel.StartsWith("groep.", StringComparison.Ordinal) && code.Contains("\"groep.\" + groep.Key", StringComparison.Ordinal));
+            Assert.True(gebruikt, veld.Name);
+            Assert.True(Tekst.Bron("nl").ContainsKey(sleutel), sleutel);
+            Assert.True(Tekst.Bron("en").ContainsKey(sleutel), sleutel);
+        }
     }
 
     private static string Beleidmap()

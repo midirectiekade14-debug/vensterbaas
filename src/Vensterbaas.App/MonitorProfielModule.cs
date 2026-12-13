@@ -13,29 +13,29 @@ internal static class MonitorProfielModule
 
     public static ToolStripMenuItem Menu(Action<string, ToolTipIcon> melding)
     {
-        var menu = new ToolStripMenuItem("Monitorprofielen");
-        menu.DropDownItems.Add("Huidige schermindeling opslaan…", null, (_, _) => Opslaan(melding));
+        var menu = Tekst.Item("menu.monitorprofielen");
+        menu.DropDownItems.Add(Tekst.Item("monitor.opslaan", (_, _) => Opslaan(melding)));
         var namen = MonitorProfielen.Namen();
         if (namen.Count > 0) menu.DropDownItems.Add(new ToolStripSeparator());
         foreach (var naam in namen)
-            menu.DropDownItems.Add("Laad: " + naam, null, (_, _) => Laden(naam, melding));
+            menu.DropDownItems.Add(Tekst.Item("profiel.laad", (_, _) => Laden(naam, melding), naam.Replace("&", "&&")));
         return menu;
     }
 
     private static void Opslaan(Action<string, ToolTipIcon> melding)
     {
-        var naam = Vraag.Tekst("Monitorprofiel opslaan", "Naam van het profiel:", $"Schermen {DateTime.Now:dd-MM HH.mm}");
+        var naam = Vraag.Tekst(Tekst.T("monitor.opslaanTitel"), Tekst.T("profiel.naamVraag"), Tekst.T("monitor.standaardNaam", DateTime.Now));
         if (string.IsNullOrWhiteSpace(naam)) return;
         try
         {
             var p = MonitorProfielen.Huidig(naam.Trim());
             MonitorProfielen.Bewaar(p);
-            melding($"Monitorprofiel '{p.Naam}' opgeslagen:\n" + string.Join("\n", p.Schermen), ToolTipIcon.Info);
+            melding(Tekst.T("monitor.opgeslagen", p.Naam) + "\n" + string.Join("\n", p.Schermen), ToolTipIcon.Info);
         }
         catch (Exception ex)
         {
             Log.Schrijf("Monitorprofiel opslaan: " + ex.Message);
-            melding("Opslaan mislukt: " + ex.Message, ToolTipIcon.Error);
+            melding(Tekst.T("monitor.opslaanMislukt", ex.Message), ToolTipIcon.Error);
         }
     }
 
@@ -59,7 +59,7 @@ internal static class MonitorProfielModule
             if (code != Ccd.ERROR_SUCCESS)
             {
                 Log.Schrijf($"Monitorprofiel {naam}: SetDisplayConfig(VALIDATE) = {code}");
-                melding($"Windows weigert profiel '{naam}' (fout {code}). Er is niets veranderd.", ToolTipIcon.Warning);
+                melding(Tekst.T("monitor.geweigerd", naam, code), ToolTipIcon.Warning);
                 return;
             }
 
@@ -67,7 +67,7 @@ internal static class MonitorProfielModule
             if (code != Ccd.ERROR_SUCCESS)
             {
                 Log.Schrijf($"Monitorprofiel {naam}: SetDisplayConfig(APPLY) = {code}");
-                melding($"Profiel '{naam}' toepassen mislukt (fout {code}).", ToolTipIcon.Warning);
+                melding(Tekst.T("monitor.toepassenMislukt", naam, code), ToolTipIcon.Warning);
                 return;
             }
 
@@ -75,20 +75,20 @@ internal static class MonitorProfielModule
             {
                 // Pas na 'Houden' in de Windows-database zetten, zodat de stand ook na herstart blijft.
                 Ccd.Toepassen(Ccd.Lees(Ccd.QDC_ONLY_ACTIVE_PATHS), bewaarInDatabase: true);
-                var extra = doel.Overgeslagen.Count > 0 ? "\nOvergeslagen: " + string.Join("; ", doel.Overgeslagen) : "";
-                melding($"Monitorprofiel '{naam}' toegepast.{extra}", doel.Overgeslagen.Count > 0 ? ToolTipIcon.Warning : ToolTipIcon.Info);
+                var extra = doel.Overgeslagen.Count > 0 ? "\n" + Tekst.T("monitor.overgeslagen") + " " + string.Join("; ", doel.Overgeslagen) : "";
+                melding(Tekst.T("monitor.toegepast", naam) + extra, doel.Overgeslagen.Count > 0 ? ToolTipIcon.Warning : ToolTipIcon.Info);
             }
             else
             {
                 code = Ccd.Toepassen(terug, bewaarInDatabase: false);
                 if (code != Ccd.ERROR_SUCCESS) Log.Schrijf($"Monitorprofiel terugzetten: SetDisplayConfig = {code}");
-                melding("Vorige schermindeling teruggezet.", ToolTipIcon.Info);
+                melding(Tekst.T("monitor.teruggezet"), ToolTipIcon.Info);
             }
         }
         catch (Exception ex)
         {
             Log.Schrijf($"Monitorprofiel {naam}: {ex.Message}");
-            melding($"Profiel '{naam}': {ex.Message}", ToolTipIcon.Error);
+            melding(Tekst.T("monitor.fout", naam, ex.Message), ToolTipIcon.Error);
         }
     }
 
@@ -104,8 +104,8 @@ internal static class MonitorProfielModule
                 AutoScaleMode = AutoScaleMode.Dpi, Padding = new Padding(12),
             };
             var tekst = new Label { AutoSize = true, Margin = new Padding(0, 0, 0, 12) };
-            var houden = new Button { Text = "Houden", DialogResult = DialogResult.Yes, AutoSize = true };
-            var terug = new Button { Text = "Terugzetten", DialogResult = DialogResult.No, AutoSize = true };
+            var houden = new Button { Text = Tekst.T("monitor.houden"), DialogResult = DialogResult.Yes, AutoSize = true };
+            var terug = new Button { Text = Tekst.T("monitor.terugzetten"), DialogResult = DialogResult.No, AutoSize = true };
             var knoppen = new FlowLayoutPanel { AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Dock = DockStyle.Fill };
             knoppen.Controls.AddRange(new Control[] { terug, houden });
             var raster = new TableLayoutPanel { AutoSize = true, ColumnCount = 1, Dock = DockStyle.Fill };
@@ -116,7 +116,7 @@ internal static class MonitorProfielModule
             f.CancelButton = terug;
 
             int over = seconden;
-            void Toon() => tekst.Text = $"Deze schermindeling houden?\nTerugzetten over {over} s.";
+            void Toon() => tekst.Text = Tekst.T("monitor.houdenVraag", over);
             Toon();
             using var klok = new System.Windows.Forms.Timer { Interval = 1000 };
             klok.Tick += (_, _) =>

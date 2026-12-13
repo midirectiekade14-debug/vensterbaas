@@ -76,7 +76,7 @@ internal static partial class Program
         if (args.Length == 3 && args[0] == "--binnen")
         {
             Map = args[1]; Exe = args[2];
-            try { ProefOpAfstand(); Proeven(); ProevenAltTab(); ProevenDimmen(); ProevenIconen(); ProefTaakbalk(); ProevenSchermbeveiliging(); ProefSplitsen(); }
+            try { ProefOpAfstand(); Proeven(); ProevenAltTab(); ProevenDimmen(); ProevenIconen(); ProefTaakbalk(); ProevenSchermbeveiliging(); ProefSplitsen(); ProefTalen(); }
             catch (Exception ex) { Uitslagen.Add(("onverwachte fout", false, ex.ToString().Replace('\n', ' '))); }
             File.WriteAllLines(Path.Combine(args[1], "uitslag.txt"),
                 Uitslagen.Select(u => $"{(u.ok ? 1 : 0)}\t{Plat(u.naam)}\t{Plat(u.detail)}"));
@@ -90,7 +90,7 @@ internal static partial class Program
         string map = Path.Combine(Path.GetTempPath(), naam);
         Directory.CreateDirectory(map);
         Environment.SetEnvironmentVariable("VENSTERBAAS_MAP", map);
-        var inst = new Instellingen { Snappen = new SnapInstellingen { Aan = true, Drempel = 20, NaarVensters = true } };
+        var inst = new Instellingen { Taal = "nl", Snappen = new SnapInstellingen { Aan = true, Drempel = 20, NaarVensters = true } };
         inst.Triggers.Add(new Trigger
         {
             Naam = "proef venster gemaakt", Gebeurtenis = TriggerGebeurtenis.VensterGemaakt,
