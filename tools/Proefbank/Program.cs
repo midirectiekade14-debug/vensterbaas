@@ -66,6 +66,7 @@ internal static partial class Program
     private static int Main(string[] args)
     {
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2); // zelfde pixels als Vensterbaas
+        if (args.Length >= 1 && args[0] == "--monitorproef") return MonitorProef(args.Length > 1 ? args[1] : null);
         if (args.Length == 3 && args[0] == "--binnen")
         {
             Map = args[1]; Exe = args[2];

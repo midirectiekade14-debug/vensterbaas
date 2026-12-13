@@ -33,6 +33,14 @@ Acties, in volgorde: `functie` (id uit het traymenu, op het venster) of `program
 ```
 Na wijzigen: traymenu, *Instellingen herladen*.
 
+## Monitorprofielen (fase 2)
+Traymenu, *Monitorprofielen*: huidige schermindeling opslaan (per scherm resolutie, verversing, positie, hoofdscherm, rotatie, aan/uit) als JSON in `<gegevensmap>\monitorprofielen`. Laden koppelt op monitor-id (devicepath), niet op volgorde; een scherm dat niet is aangesloten wordt overgeslagen en gemeld. Windows toetst het profiel eerst (`SDC_VALIDATE`); na toepassen 15 s *Houden* of *Terugzetten* (vanzelf terugzetten). Pas na *Houden* gaat de stand in de Windows-database.
+
+Proef zonder iets te veranderen (alleen uitlezen en `SDC_VALIDATE`), te draaien in een consolesessie (in een RDP-sessie weigert Windows elke meegegeven indeling met 87):
+```powershell
+tools\Proefbank\bin\Release\net8.0-windows\Proefbank.exe --monitorproef [uitslag.txt]
+```
+
 ## Bouwen en testen
 ```powershell
 dotnet build -c Release
