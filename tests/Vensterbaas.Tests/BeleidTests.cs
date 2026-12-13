@@ -111,6 +111,14 @@ public sealed class BeleidTests : IDisposable
     }
 
     [Fact]
+    public void WallpaperMap_LegtOokOnlineBronVast()
+    {
+        var i = Instellingen.Laad(Pad, new NepRegister().Cu("WallpaperMap", "x"));
+        Assert.True(i.Beleid.Vast("Online bron voor scherm 2…"));
+        Assert.False(Beleid.Geen.Vast("Online bron voor scherm 2…"));
+    }
+
+    [Fact]
     public void Tweaks_UitEnVergrendelen_LeggenTweakmenusVast()
     {
         var uit = Beleid.Lees(new NepRegister().Lm("UitTweaks", 1));

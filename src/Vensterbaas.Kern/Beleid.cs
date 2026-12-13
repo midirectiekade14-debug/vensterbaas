@@ -121,7 +121,7 @@ public sealed class Beleid
     /// </summary>
     public bool Vast(string menuTekst)
     {
-        if (menuTekst.StartsWith("Kies map voor scherm", StringComparison.Ordinal) || menuTekst == "Diashow aan")
+        if (menuTekst.StartsWith("Kies map voor scherm", StringComparison.Ordinal) || menuTekst.StartsWith("Online bron voor scherm", StringComparison.Ordinal) || menuTekst == "Diashow aan")
             return Vergrendeld || WallpaperMap is not null;
         return menuTekst switch
         {

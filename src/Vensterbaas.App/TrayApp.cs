@@ -31,7 +31,8 @@ internal sealed class TrayApp : ApplicationContext
     {
         _inst = LaadVeilig();
         _snap = new SnapModule(() => _inst.Snappen);
-        _wallpaper = new WallpaperModule(() => _inst.Wallpaper);
+        _wallpaper = new WallpaperModule(() => _inst.Wallpaper,
+            tekst => _icoon?.ShowBalloonTip(5000, "Vensterbaas", tekst, ToolTipIcon.Warning));
         _triggers = new TriggerModule(() => _inst.Triggers, () => _voorgrond.Doel());
         _muis = new MuisModule(() => _inst.Muis);
         _dimmen = new DimModule(() => _inst.Dimmen);
@@ -131,7 +132,10 @@ internal sealed class TrayApp : ApplicationContext
         var schermen = Scherm.Alle();
         foreach (var s in schermen)
             wallpaper.DropDownItems.Add($"Kies map voor scherm {s.Nummer} ({s.Grenzen.Breedte}x{s.Grenzen.Hoogte})…", null, (_, _) => KiesWallpaperMap(s.Nummer));
+        foreach (var s in schermen)
+            wallpaper.DropDownItems.Add($"Online bron voor scherm {s.Nummer}…", null, (_, _) => KiesOnlineBron(s.Nummer));
         menu.Items.Add(wallpaper);
+        menu.Items.Add(OverAchtergrondMenu());
 
         menu.Items.Add(new ToolStripMenuItem("Window snapping", null, (_, _) =>
         {
@@ -204,12 +208,48 @@ internal sealed class TrayApp : ApplicationContext
     {
         using var dlg = new FolderBrowserDialog { Description = $"Map met achtergronden voor scherm {scherm}" };
         if (dlg.ShowDialog() != DialogResult.OK) return;
+        ZetWallpaperBron(scherm, dlg.SelectedPath);
+    }
+
+    private void KiesOnlineBron(int scherm)
+    {
+        using var dlg = new OnlineBronDialoog(scherm, _inst.Wallpaper.Schermen.FirstOrDefault(s => s.Scherm == scherm)?.Bron ?? "");
+        if (dlg.ShowDialog() == DialogResult.OK) ZetWallpaperBron(scherm, dlg.Bron);
+    }
+
+    private void ZetWallpaperBron(int scherm, string bron)
+    {
         var bestaand = _inst.Wallpaper.Schermen.FirstOrDefault(s => s.Scherm == scherm);
-        if (bestaand is null) _inst.Wallpaper.Schermen.Add(new WallpaperScherm { Scherm = scherm, Bron = dlg.SelectedPath });
-        else bestaand.Bron = dlg.SelectedPath;
+        if (bestaand is null) _inst.Wallpaper.Schermen.Add(new WallpaperScherm { Scherm = scherm, Bron = bron });
+        else bestaand.Bron = bron;
         _inst.Wallpaper.Aan = true;
         Bewaar();
         _wallpaper.Herlaad();
+    }
+
+    private ToolStripMenuItem OverAchtergrondMenu()
+    {
+        var menu = new ToolStripMenuItem("Over deze achtergrond");
+        foreach (var (scherm, bestand, v) in _wallpaper.Huidige())
+        {
+            var kort = v is null ? Path.GetFileName(bestand) : v.Titel.Length > 0 ? v.Titel : v.Maker;
+            if (kort.Length > 60) kort = kort[..59] + "…";
+            menu.DropDownItems.Add($"Scherm {scherm}: {kort.Replace("&", "&&")}", null, (_, _) => ToonAchtergrond(scherm, bestand, v));
+        }
+        if (menu.DropDownItems.Count == 0)
+            menu.DropDownItems.Add(new ToolStripMenuItem("Nog geen achtergrond gezet door Vensterbaas") { Enabled = false });
+        return menu;
+    }
+
+    private static void ToonAchtergrond(int scherm, string bestand, Bronvermelding? v)
+    {
+        var titel = $"Achtergrond van scherm {scherm}";
+        var tekst = (v?.Tekst ?? "Eigen bestand") + Environment.NewLine + Environment.NewLine + bestand;
+        if (v is null || !v.Link.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            MessageBox.Show(tekst, titel);
+        else if (MessageBox.Show(tekst + Environment.NewLine + Environment.NewLine + "Pagina openen in de browser?", titel,
+                     MessageBoxButtons.YesNo, MessageBoxIcon.None, MessageBoxDefaultButton.Button2) == DialogResult.Yes)
+            Process.Start(new ProcessStartInfo(v.Link) { UseShellExecute = true });
     }
 
     private static bool Autostart

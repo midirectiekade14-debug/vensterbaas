@@ -66,6 +66,7 @@ internal static partial class Program
     private static int Main(string[] args)
     {
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2); // zelfde pixels als Vensterbaas
+        if (args.Length >= 1 && args[0] == "--online-wallpaper") return OnlineWallpaperProef(args.Length > 1 ? args[1] : null);
         if (args.Length == 2 && args[0] == "--lijst") return ToonLijst(args[1]);
         if (args.Length == 1 && args[0] == "--lees-bureaublad") return LeesBureaublad();
         if (args.Length == 1 && args[0] == "--lees-splitsids") return LeesSplitsIds();

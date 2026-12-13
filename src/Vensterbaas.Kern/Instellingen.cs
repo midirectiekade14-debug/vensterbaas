@@ -22,7 +22,8 @@ public sealed class WallpaperScherm
 {
     /// <summary>Scherm 1, 2, ... van links naar rechts.</summary>
     public int Scherm { get; set; } = 1;
-    /// <summary>Pad naar een afbeelding of een map (diashow).</summary>
+    /// <summary>Pad naar een afbeelding of een map (diashow), of een online bron: "bing", "wikimedia",
+    /// "unsplash:zoekterm", "pexels:zoekterm".</summary>
     public string Bron { get; set; } = "";
 }
 
@@ -33,6 +34,10 @@ public sealed class WallpaperInstellingen
     public string Positie { get; set; } = "Vullen";
     public int WisselMinuten { get; set; } = 30;
     public bool Willekeurig { get; set; } = true;
+    /// <summary>Online bronnen: hoogstens zoveel bestanden per bron, de oudste gaan eruit.</summary>
+    public int OnlineMaximum { get; set; } = 30;
+    /// <summary>Online bronnen: hoogstens één ophaalpoging per zoveel minuten.</summary>
+    public int OnlineVerversMinuten { get; set; } = 180;
     public List<WallpaperScherm> Schermen { get; set; } = new();
 }
 

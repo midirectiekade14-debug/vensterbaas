@@ -4,5 +4,7 @@ obj/
 .vs/
 TestResults/
 publish/
+# API-sleutels horen in de gegevensmap, nooit in de repo
+sleutels.json
 
 artifacts/
