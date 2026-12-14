@@ -67,7 +67,7 @@ internal static partial class Program
         bool shellWeg = log.Contains("ABM_NEW mislukt (geen appbar-shell");
         Uitslagen.Add(("taakbalk: SHAppBarMessage ABM_NEW aangeroepen", shellWeg || log.Contains("ABM_NEW gelukt"),
             shellWeg ? "proefbureaublad heeft geen Shell_TrayWnd: ABM_NEW geeft FALSE" : "ABM_NEW gelukt"));
-        // Het werkgebied is sessiebreed: hier moet het onaangeroerd blijven, anders zou Harms bureaublad meekrimpen.
+        // Het werkgebied is sessiebreed: hier moet het onaangeroerd blijven, anders zou het echte bureaublad meekrimpen.
         Check("taakbalk: werkgebied sessie onaangeroerd (geen shell hier)", werkVoor, Scherm.Alle()[0].Werkgebied);
 
         var m2 = MaakVenster("Proef M 2");

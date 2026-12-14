@@ -349,7 +349,7 @@ public sealed class EchtRegister : IRegister
     }
 }
 
-/// <summary>Laat lezen door en weigert elk schrijven: voor de alleen-lezen proef op Harms pc.</summary>
+/// <summary>Laat lezen door en weigert elk schrijven: voor de alleen-lezen proef op een echte pc.</summary>
 public sealed class AlleenLezenRegister : IRegister
 {
     private readonly IRegister _bron;
