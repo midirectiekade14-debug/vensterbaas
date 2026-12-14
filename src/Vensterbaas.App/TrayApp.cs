@@ -27,8 +27,9 @@ internal sealed class TrayApp : ApplicationContext
     private readonly OpAfstandModule _opAfstand;
     private readonly string? _taalproef;
     private Instellingen _inst;
+    private RegisteredWaitHandle? _toonWacht;
 
-    public TrayApp(string? taalproef = null)
+    public TrayApp(string? taalproef = null, EventWaitHandle? toon = null)
     {
         _taalproef = taalproef;
         _inst = LaadVeilig();
@@ -62,6 +63,28 @@ internal sealed class TrayApp : ApplicationContext
         BouwMenu(_icoon.ContextMenuStrip);
         RegistreerSneltoetsen(melden: false);
         if (_taalproef is not null) StartTaalproef();
+
+        // Een tweede start van Vensterbaas stopt meteen, maar seint eerst: dan opent hier het traymenu.
+        var ui = SynchronizationContext.Current;
+        if (toon is not null && ui is not null)
+            _toonWacht = ThreadPool.RegisterWaitForSingleObject(toon, (_, _) => ui.Post(_ => ToonMenu(), null), null, -1, false);
+        // Explorer maakt de icooninstelling pas na het tonen aan; daarna zetten we hem één keer vast.
+        if (_taalproef is null)
+        {
+            var later = new System.Windows.Forms.Timer { Interval = 5000 };
+            later.Tick += (_, _) => { later.Stop(); later.Dispose(); TrayZichtbaar.MaakZichtbaar(); };
+            later.Start();
+        }
+    }
+
+    /// <summary>Opent het traymenu zoals een klik op het icoon dat doet (met de juiste voorgrond, zodat het weer sluit).</summary>
+    private void ToonMenu()
+    {
+        var toon = typeof(NotifyIcon).GetMethod("ShowContextMenu",
+            System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Log.Schrijf("Tweede start: traymenu geopend");
+        if (toon is not null) toon.Invoke(_icoon, null);
+        else _icoon.ShowBalloonTip(5000, "Vensterbaas", Tekst.T("melding.draaitAl"), ToolTipIcon.Info);
     }
 
     private static Instellingen LaadVeilig()
@@ -388,6 +411,7 @@ internal sealed class TrayApp : ApplicationContext
             _tweaks.Dispose();
             _splitsen.Dispose();
             _opAfstand.Dispose();
+            _toonWacht?.Unregister(null);
         }
         base.Dispose(disposing);
     }

@@ -105,6 +105,7 @@
   "knop.annuleren": "Cancel",
   "knop.ok": "OK",
   "knop.opslaan": "Save",
+  "melding.draaitAl": "Vensterbaas is already running. Click its icon at the bottom right of the taskbar.",
   "melding.mislukt": "{0} failed: {1}",
   "melding.sneltoetsenNietActief": "{0} hotkey(s) not active:",
   "menu.achtergrond": "Wallpaper",

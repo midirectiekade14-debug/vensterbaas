@@ -31,14 +31,20 @@ internal static class Program
         string sleutel = Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes(Instellingen.Map.ToLowerInvariant())))[..16];
         using var eenKeer = new Mutex(true, @"Local\Vensterbaas.EenKeer." + sleutel, out bool eerste);
-        if (!eerste) return 0;
+        using var toon = new EventWaitHandle(false, EventResetMode.AutoReset, @"Local\Vensterbaas.Toon." + sleutel);
+        if (!eerste)
+        {
+            // Vensterbaas draait al: laat die het traymenu openen, zodat een klik op de snelkoppeling zichtbaar iets doet.
+            toon.Set();
+            return 0;
+        }
 
         Application.ThreadException += (_, e) => Log.Schrijf("FOUT (UI): " + e.Exception);
         AppDomain.CurrentDomain.UnhandledException += (_, e) => Log.Schrijf("FOUT: " + e.ExceptionObject);
 
         ApplicationConfiguration.Initialize();
         Log.Schrijf($"Start Vensterbaas {Application.ProductVersion}");
-        Application.Run(new TrayApp(taalproef));
+        Application.Run(new TrayApp(taalproef, toon));
         Log.Schrijf("Gestopt");
         return 0;
     }
